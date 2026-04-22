@@ -1,0 +1,3161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProxMox — Server Management</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+body { font-family: 'IBM Plex Sans', sans-serif; overflow: hidden; }
+
+.app { display: flex; height: 100vh; transition: background 0.3s, color 0.3s; }
+
+/* THEMES */
+.theme-dark {
+  --bg: #0b0d14; --surface: #111520; --card: #161b2a; --hover: #1e2540;
+  --border: #252e45; --border2: #1e2640;
+  --text: #dde4f0; --text2: #7a8baa; --text3: #3d4f6e;
+  --accent: #3b82f6; --acc2: #f59e0b; --acc3: #10b981; --acc4: #ef4444;
+  --acc-dim: rgba(59,130,246,0.12); --acc2-dim: rgba(245,158,11,0.12);
+  --acc3-dim: rgba(16,185,129,0.12); --acc4-dim: rgba(239,68,68,0.12);
+  --scrollbar: #252e45;
+}
+.theme-light {
+  --bg: #f0f4f9; --surface: #ffffff; --card: #ffffff; --hover: #f7faff;
+  --border: #dde4ef; --border2: #e8eef8;
+  --text: #1a2035; --text2: #5a6a88; --text3: #9aabcc;
+  --accent: #2563eb; --acc2: #d97706; --acc3: #059669; --acc4: #dc2626;
+  --acc-dim: rgba(37,99,235,0.08); --acc2-dim: rgba(217,119,6,0.1);
+  --acc3-dim: rgba(5,150,105,0.1); --acc4-dim: rgba(220,38,38,0.1);
+  --scrollbar: #dde4ef;
+}
+.theme-nord {
+  --bg: #2e3440; --surface: #3b4252; --card: #434c5e; --hover: #4c566a;
+  --border: #4c566a; --border2: #434c5e;
+  --text: #eceff4; --text2: #9099ad; --text3: #5a6478;
+  --accent: #88c0d0; --acc2: #ebcb8b; --acc3: #a3be8c; --acc4: #bf616a;
+  --acc-dim: rgba(136,192,208,0.15); --acc2-dim: rgba(235,203,139,0.15);
+  --acc3-dim: rgba(163,190,140,0.15); --acc4-dim: rgba(191,97,106,0.15);
+  --scrollbar: #4c566a;
+}
+
+/* ACCENT OVERRIDES */
+.acc-orange { --accent: #f97316; --acc-dim: rgba(249,115,22,0.12); }
+.acc-purple { --accent: #8b5cf6; --acc-dim: rgba(139,92,246,0.12); }
+.acc-teal   { --accent: #14b8a6; --acc-dim: rgba(20,184,166,0.12); }
+
+/* SCROLLBARS */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 3px; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 240px; min-width: 240px; height: 100vh; overflow-y: auto;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; transition: width 0.25s, min-width 0.25s;
+  position: relative; z-index: 10;
+}
+.sidebar.narrow { width: 60px; min-width: 60px; }
+.sidebar-logo {
+  height: 54px; display: flex; align-items: center; gap: 10px;
+  padding: 0 16px; border-bottom: 1px solid var(--border2); flex-shrink: 0;
+}
+.sidebar-logo svg { flex-shrink: 0; }
+.sidebar-logo-text { font-size: 15px; font-weight: 600; color: var(--text);
+  white-space: nowrap; overflow: hidden; opacity: 1; transition: opacity 0.15s; }
+.narrow .sidebar-logo-text { opacity: 0; pointer-events: none; }
+.sidebar-section { padding: 10px 0; flex-shrink: 0; }
+.sidebar-section-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text3); padding: 4px 16px 6px; white-space: nowrap; overflow: hidden;
+}
+.narrow .sidebar-section-label { opacity: 0; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 7px 16px;
+  cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 400;
+  transition: all 0.15s; white-space: nowrap; border-radius: 0; position: relative;
+  user-select: none;
+}
+.nav-item:hover { color: var(--text); background: var(--hover); }
+.nav-item.active { color: var(--accent); background: var(--acc-dim); font-weight: 500; }
+.nav-item.active::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--accent); border-radius: 0 2px 2px 0;
+}
+.nav-item svg { flex-shrink: 0; }
+.nav-item-label { overflow: hidden; transition: opacity 0.15s; }
+.narrow .nav-item-label { opacity: 0; pointer-events: none; }
+.nav-item-badge {
+  margin-left: auto; font-size: 10px; font-weight: 600; font-family: 'IBM Plex Mono', monospace;
+  background: var(--acc4); color: #fff; border-radius: 10px; padding: 1px 6px; line-height: 16px;
+}
+.narrow .nav-item-badge { display: none; }
+.tree-node { padding-left: 16px; }
+.tree-item {
+  display: flex; align-items: center; gap: 8px; padding: 5px 16px 5px 0;
+  cursor: pointer; color: var(--text2); font-size: 12px;
+  transition: all 0.15s; border-radius: 4px;
+}
+.tree-item:hover { color: var(--text); }
+.tree-item.active { color: var(--accent); }
+.tree-expand { color: var(--text3); font-size: 9px; flex-shrink: 0; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.status-online { background: var(--acc3); box-shadow: 0 0 6px var(--acc3); }
+.status-offline { background: var(--text3); }
+.status-warn { background: var(--acc2); }
+.vm-icon { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text3);
+  background: var(--hover); border: 1px solid var(--border); border-radius: 3px;
+  padding: 0 3px; line-height: 15px; flex-shrink: 0; }
+.sidebar-bottom {
+  margin-top: auto; padding: 12px; border-top: 1px solid var(--border2);
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+}
+.user-avatar {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--acc-dim);
+  border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: var(--accent); flex-shrink: 0;
+}
+.user-info { overflow: hidden; }
+.user-name { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; }
+.user-role { font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; }
+.narrow .user-info { display: none; }
+
+/* TOPBAR */
+.topbar {
+  height: 54px; display: flex; align-items: center; gap: 12px;
+  padding: 0 20px; border-bottom: 1px solid var(--border);
+  background: var(--surface); flex-shrink: 0;
+}
+.breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; flex: 1; }
+.breadcrumb-sep { color: var(--text3); }
+.breadcrumb-cur { color: var(--text); font-weight: 500; }
+.breadcrumb-par { color: var(--text2); }
+.search-box {
+  display: flex; align-items: center; gap: 8px; background: var(--hover);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px;
+  font-size: 12px; color: var(--text2); cursor: text; transition: border-color 0.15s; min-width: 200px;
+}
+.search-box:hover { border-color: var(--accent); }
+.topbar-btn {
+  width: 34px; height: 34px; border-radius: 6px; background: var(--hover);
+  border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text2); transition: all 0.15s; position: relative; flex-shrink: 0;
+}
+.topbar-btn:hover { color: var(--text); border-color: var(--accent); }
+.notif-badge {
+  position: absolute; top: 3px; right: 3px; width: 8px; height: 8px;
+  background: var(--acc4); border-radius: 50%; border: 1.5px solid var(--surface);
+}
+
+/* MAIN */
+.main { flex: 1; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+.content { flex: 1; overflow-y: auto; padding: 20px; }
+
+/* CARDS */
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+}
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--border2);
+}
+.card-title { font-size: 13px; font-weight: 500; color: var(--text); }
+.card-sub { font-size: 11px; color: var(--text2); }
+.card-body { padding: 16px; }
+
+/* STAT CARDS */
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.stat-label { font-size: 11px; font-weight: 500; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--text2); }
+.stat-value { font-size: 28px; font-weight: 600; color: var(--text);
+  font-family: 'IBM Plex Mono', monospace; line-height: 1; }
+.stat-footer { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
+.stat-delta { font-size: 11px; font-weight: 600; padding: 2px 5px; border-radius: 4px; }
+.delta-up { background: var(--acc3-dim); color: var(--acc3); }
+.delta-down { background: var(--acc4-dim); color: var(--acc4); }
+
+/* GRID LAYOUTS */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.mb14 { margin-bottom: 14px; }
+.mb20 { margin-bottom: 20px; }
+
+/* PROGRESS BARS */
+.progress-row { display: flex; align-items: center; gap: 10px; }
+.progress-label { font-size: 12px; color: var(--text2); width: 80px; flex-shrink: 0; }
+.progress-bar { flex: 1; height: 5px; background: var(--hover); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.progress-val { font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--text2);
+  width: 36px; text-align: right; flex-shrink: 0; }
+.progress-fill.cpu { background: var(--accent); }
+.progress-fill.ram { background: var(--acc2); }
+.progress-fill.disk { background: var(--acc3); }
+.progress-fill.net { background: #8b5cf6; }
+.pct-high { background: var(--acc4) !important; }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { padding: 10px 14px; text-align: left; font-size: 10.5px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3);
+  border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 11px 14px; border-bottom: 1px solid var(--border2); color: var(--text2);
+  white-space: nowrap; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--hover); color: var(--text); }
+.mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* STATUS BADGE */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
+  border-radius: 20px; font-size: 11px; font-weight: 500;
+}
+.badge-running { background: var(--acc3-dim); color: var(--acc3); }
+.badge-stopped { background: var(--acc4-dim); color: var(--acc4); }
+.badge-paused  { background: var(--acc2-dim); color: var(--acc2); }
+.badge-migrating { background: var(--acc-dim); color: var(--accent); }
+.badge-vm  { background: var(--acc-dim); color: var(--accent); }
+.badge-ct  { background: rgba(139,92,246,0.15); color: #8b5cf6; }
+.badge-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* ACTION BUTTONS */
+.actions { display: flex; gap: 4px; }
+.act-btn {
+  width: 28px; height: 28px; border-radius: 5px; border: 1px solid var(--border);
+  background: var(--hover); cursor: pointer; display: flex; align-items: center;
+  justify-content: center; color: var(--text2); transition: all 0.15s; flex-shrink: 0;
+}
+.act-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--acc-dim); }
+.act-btn.danger:hover { border-color: var(--acc4); color: var(--acc4); background: var(--acc4-dim); }
+.act-btn.success:hover { border-color: var(--acc3); color: var(--acc3); background: var(--acc3-dim); }
+
+/* BTN */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+  border-radius: 6px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  border: 1px solid transparent; transition: all 0.15s; font-family: inherit;
+}
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-ghost { background: var(--hover); color: var(--text2); border-color: var(--border); }
+.btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+
+/* FILTER TABS */
+.filter-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
+.filter-tab {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  cursor: pointer; border: 1px solid transparent; transition: all 0.15s; color: var(--text2);
+  background: var(--hover); border-color: var(--border);
+}
+.filter-tab:hover { color: var(--text); border-color: var(--accent); }
+.filter-tab.active { background: var(--acc-dim); color: var(--accent); border-color: var(--accent); }
+.filter-tab .count {
+  font-size: 10px; font-family: 'IBM Plex Mono', monospace; margin-left: 4px;
+  opacity: 0.7;
+}
+
+/* STORAGE CARD */
+.storage-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.storage-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center;
+  justify-content: center; margin-bottom: 12px; }
+.storage-name { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.storage-type { font-size: 11px; color: var(--text2); margin-bottom: 14px; }
+.storage-bar { height: 6px; background: var(--hover); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+.storage-stats { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); }
+
+/* LOG TABLE */
+.log-row { display: flex; align-items: center; gap: 12px; padding: 9px 16px;
+  border-bottom: 1px solid var(--border2); font-size: 12px; }
+.log-row:hover { background: var(--hover); }
+.log-time { font-family: 'IBM Plex Mono', monospace; color: var(--text3); font-size: 11px; width: 70px; flex-shrink: 0; }
+.log-status { width: 14px; height: 14px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0; }
+.log-ok { background: var(--acc3-dim); color: var(--acc3); }
+.log-err { background: var(--acc4-dim); color: var(--acc4); }
+.log-run { background: var(--acc-dim); color: var(--accent); }
+.log-msg { flex: 1; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-node { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--text3);
+  background: var(--hover); border: 1px solid var(--border); border-radius: 3px;
+  padding: 1px 5px; flex-shrink: 0; }
+
+/* NODE CARD */
+.node-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.node-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.node-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.node-uptime { font-size: 11px; color: var(--text2); }
+
+/* TWEAKS PANEL */
+.tweaks-panel {
+  position: fixed; bottom: 20px; right: 20px; z-index: 1000;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px; width: 240px; box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  display: none;
+}
+.tweaks-panel.open { display: block; }
+.tweaks-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 14px;
+  text-transform: uppercase; letter-spacing: 0.08em; }
+.tweak-section { margin-bottom: 14px; }
+.tweak-label { font-size: 10.5px; font-weight: 500; color: var(--text2); text-transform: uppercase;
+  letter-spacing: 0.06em; margin-bottom: 7px; }
+.tweak-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.tweak-opt {
+  padding: 4px 10px; border-radius: 5px; font-size: 11.5px; cursor: pointer;
+  border: 1px solid var(--border); color: var(--text2); background: var(--hover);
+  transition: all 0.15s;
+}
+.tweak-opt:hover { color: var(--text); border-color: var(--accent); }
+.tweak-opt.active { background: var(--acc-dim); color: var(--accent); border-color: var(--accent); }
+.swatch { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+
+/* NOTIFICATION PANEL */
+.notif-panel {
+  position: absolute; top: 48px; right: 10px; z-index: 100; width: 320px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3); overflow: hidden;
+}
+.notif-header { padding: 12px 16px; font-size: 12px; font-weight: 600; color: var(--text);
+  border-bottom: 1px solid var(--border2); display: flex; justify-content: space-between; }
+.notif-item { padding: 12px 16px; border-bottom: 1px solid var(--border2); cursor: pointer; }
+.notif-item:hover { background: var(--hover); }
+.notif-item:last-child { border-bottom: none; }
+.notif-msg { font-size: 12px; color: var(--text); margin-bottom: 3px; }
+.notif-time { font-size: 11px; color: var(--text3); }
+
+/* DONUT */
+.donut-ring { transform: rotate(-90deg); transform-origin: center; }
+
+/* INLINE EDIT */
+input.inline-input {
+  background: var(--hover); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; color: var(--text); font-family: inherit; font-size: 12px;
+  outline: none; transition: border-color 0.15s;
+}
+input.inline-input:focus { border-color: var(--accent); }
+
+/* PAGE HEADER */
+.page-header { display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 20px; }
+.page-title { font-size: 18px; font-weight: 600; color: var(--text); }
+.page-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+/* NETWORK */
+.net-iface { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.net-iface:hover { border-color: var(--accent); }
+.iface-icon { width: 32px; height: 32px; border-radius: 7px; background: var(--acc-dim);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.iface-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.iface-meta { font-size: 11px; color: var(--text2); margin-top: 1px; font-family: 'IBM Plex Mono', monospace; }
+.iface-stats { margin-left: auto; text-align: right; }
+.iface-rate { font-size: 12px; font-family: 'IBM Plex Mono', monospace; color: var(--text2); }
+.tag { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 4px;
+  font-size: 10px; font-weight: 600; margin-right: 4px; }
+.tag-bridge { background: var(--acc-dim); color: var(--accent); }
+.tag-bond { background: rgba(139,92,246,0.15); color: #8b5cf6; }
+.tag-eth { background: var(--hover); color: var(--text2); border: 1px solid var(--border); }
+
+/* CONSOLE MOCK */
+.console-area { background: #0a0c10; border-radius: 6px; padding: 14px 16px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #e2e8f0;
+  height: 200px; overflow-y: auto; line-height: 1.7; }
+.console-line { color: #4ade80; }
+.console-line::before { content: '$ '; color: #60a5fa; }
+.console-out { color: #94a3b8; }
+
+/* VM DETAIL DRAWER */
+.drawer-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 50; display: flex;
+  justify-content: flex-end;
+}
+.drawer {
+  width: 420px; height: 100%; background: var(--surface); border-left: 1px solid var(--border);
+  overflow-y: auto; padding: 0; animation: slideIn 0.2s ease;
+}
+@keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.drawer-header { padding: 18px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; }
+.drawer-body { padding: 20px; }
+.detail-row { display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--border2); }
+.detail-row:last-child { border-bottom: none; }
+.detail-key { font-size: 12px; color: var(--text2); }
+.detail-val { font-size: 12px; color: var(--text); font-family: 'IBM Plex Mono', monospace; }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200;
+  display: flex; align-items: center; justify-content: center; }
+.modal { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  width: 440px; overflow: hidden; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+.modal-header { padding: 18px 20px; border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.modal-body { padding: 20px; }
+.modal-footer { padding: 14px 20px; border-top: 1px solid var(--border2);
+  display: flex; justify-content: flex-end; gap: 8px; }
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 11.5px; font-weight: 500; color: var(--text2); margin-bottom: 5px;
+  text-transform: uppercase; letter-spacing: 0.04em; }
+.form-select {
+  width: 100%; background: var(--hover); border: 1px solid var(--border); border-radius: 6px;
+  padding: 7px 10px; color: var(--text); font-family: inherit; font-size: 13px; outline: none;
+}
+.form-select:focus { border-color: var(--accent); }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 18px; font-size: 13px; color: var(--text); z-index: 300;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 8px;
+  animation: toastIn 0.3s ease;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+/* USERS */
+.perm-badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 600; }
+.perm-admin { background: var(--acc4-dim); color: var(--acc4); }
+.perm-user { background: var(--acc-dim); color: var(--accent); }
+.perm-ro { background: var(--hover); color: var(--text2); border: 1px solid var(--border); }
+
+/* CLUSTER SWITCHER */
+.cluster-switcher {
+  padding: 10px 10px 0; flex-shrink: 0;
+}
+.cluster-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 10px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--hover);
+  transition: all .15s; color: var(--text); font-size: 12.5px; font-weight: 500;
+}
+.cluster-btn:hover { border-color: var(--accent); }
+.cluster-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.cluster-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cluster-chevron { color: var(--text3); transition: transform .15s; }
+.cluster-dropdown {
+  margin-top: 4px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 7px; overflow: hidden;
+}
+.cluster-option {
+  display: flex; align-items: center; gap: 8px; padding: 9px 10px;
+  cursor: pointer; font-size: 12px; color: var(--text2); transition: all .15s;
+}
+.cluster-option:hover { background: var(--hover); color: var(--text); }
+.cluster-option.active { color: var(--accent); background: var(--acc-dim); }
+.cluster-loc { font-size: 10.5px; color: var(--text3); margin-left: auto; white-space: nowrap; }
+.narrow .cluster-switcher { padding: 8px 6px 0; }
+.narrow .cluster-name, .narrow .cluster-chevron, .narrow .cluster-loc { display: none; }
+.narrow .cluster-btn { padding: 8px; justify-content: center; }
+
+/* SEARCH OVERLAY */
+.search-overlay {
+  position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column;
+  align-items: center; padding-top: 80px;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+}
+.search-modal {
+  width: 600px; background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+.search-input-row {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.search-input-row input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 15px; color: var(--text); font-family: inherit;
+}
+.search-input-row input::placeholder { color: var(--text3); }
+.search-results { max-height: 400px; overflow-y: auto; }
+.search-group-label {
+  padding: 8px 16px 4px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--text3);
+}
+.search-result-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  cursor: pointer; transition: background .12s;
+}
+.search-result-item:hover, .search-result-item.focused { background: var(--hover); }
+.search-result-icon {
+  width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0; font-size: 10px; font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+}
+.sri-vm  { background: var(--acc-dim); color: var(--accent); }
+.sri-ct  { background: rgba(139,92,246,.15); color: #8b5cf6; }
+.sri-node { background: var(--acc3-dim); color: var(--acc3); }
+.search-result-main { flex: 1; min-width: 0; }
+.sri-name { font-size: 13px; color: var(--text); font-weight: 500; }
+.sri-name mark { background: transparent; color: var(--accent); font-weight: 700; }
+.sri-meta { font-size: 11px; color: var(--text2); font-family: 'IBM Plex Mono', monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-empty { padding: 32px; text-align: center; color: var(--text3); font-size: 13px; }
+.search-hint { padding: 10px 16px; display: flex; gap: 16px; border-top: 1px solid var(--border2);
+  font-size: 11px; color: var(--text3); }
+.hint-key { background: var(--hover); border: 1px solid var(--border); border-radius: 4px;
+  padding: 1px 5px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+
+/* SSH TERMINAL */
+.ssh-modal { width: 720px; }
+.ssh-terminal {
+  background: #0d1117; border-radius: 0 0 8px 8px; padding: 14px 16px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.75;
+  height: 380px; overflow-y: auto; color: #c9d1d9;
+}
+.ssh-line-cmd  { color: #79c0ff; }
+.ssh-line-cmd::before { content: '$ '; color: #3fb950; }
+.ssh-line-out  { color: #8b949e; }
+.ssh-line-ok   { color: #3fb950; }
+.ssh-line-err  { color: #f85149; }
+.ssh-line-info { color: #d29922; }
+.ssh-input-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+  background: #0d1117; border-top: 1px solid #30363d; border-radius: 0 0 8px 8px;
+}
+.ssh-prompt { color: #3fb950; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; white-space: nowrap; }
+.ssh-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: #c9d1d9; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; caret-color: #3fb950;
+}
+.ssh-tab-bar {
+  display: flex; gap: 0; background: #161b22; border-bottom: 1px solid #30363d;
+}
+.ssh-tab {
+  padding: 8px 16px; font-size: 11.5px; font-family: 'IBM Plex Mono', monospace;
+  color: #8b949e; cursor: pointer; border-right: 1px solid #30363d;
+  display: flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.ssh-tab:hover { color: #c9d1d9; background: #1c2128; }
+.ssh-tab.active { color: #79c0ff; background: #0d1117; border-bottom: 1px solid #0d1117; margin-bottom: -1px; }
+.ssh-tab-close { opacity: .5; font-size: 11px; }
+.ssh-tab-close:hover { opacity: 1; color: #f85149; }
+
+/* SSH TERMINAL */
+.ssh-modal { width: 720px; }
+.ssh-terminal {
+  background: #0d1117; padding: 14px 16px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.75;
+  height: 340px; overflow-y: auto; color: #c9d1d9;
+}
+.ssh-line-cmd::before { content: '$ '; color: #3fb950; }
+.ssh-line-cmd  { color: #79c0ff; }
+.ssh-line-out  { color: #8b949e; }
+.ssh-line-ok   { color: #3fb950; }
+.ssh-line-err  { color: #f85149; }
+.ssh-line-info { color: #d29922; }
+.ssh-input-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+  background: #0d1117; border-top: 1px solid #30363d;
+}
+.ssh-prompt { color: #3fb950; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; white-space: nowrap; }
+.ssh-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: #c9d1d9; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; caret-color: #3fb950;
+}
+.ssh-tab-bar { display: flex; background: #161b22; border-bottom: 1px solid #30363d; border-radius: 10px 10px 0 0; overflow: hidden; }
+.ssh-tab {
+  padding: 8px 14px; font-size: 11.5px; font-family: 'IBM Plex Mono', monospace;
+  color: #8b949e; cursor: pointer; border-right: 1px solid #30363d;
+  display: flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.ssh-tab:hover { color: #c9d1d9; background: #1c2128; }
+.ssh-tab.active { color: #79c0ff; background: #0d1117; }
+.ssh-close-btn { margin-left: auto; padding: 8px 12px; color: #8b949e; cursor: pointer; font-size: 12px; }
+.ssh-close-btn:hover { color: #f85149; }
+
+/* IP TABLE */
+.ip-stat-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.ip-stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 16px; flex: 1; min-width: 140px; }
+.ip-stat-val { font-size: 22px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.ip-stat-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.ip-copy {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  padding: 1px 6px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px; transition: all .15s;
+}
+.ip-copy:hover { background: var(--acc-dim); color: var(--accent); }
+.subnet-badge { font-size: 10px; background: var(--hover); border: 1px solid var(--border);
+  border-radius: 4px; padding: 1px 6px; font-family: 'IBM Plex Mono', monospace; color: var(--text3); }
+
+/* ALERTS */
+.alert-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; transition: border-color .15s; cursor: pointer;
+}
+.alert-card:hover { border-color: var(--accent); }
+.alert-card.crit  { border-left: 3px solid var(--acc4); }
+.alert-card.warn  { border-left: 3px solid var(--acc2); }
+.alert-card.info  { border-left: 3px solid var(--accent); }
+.alert-card.ok    { border-left: 3px solid var(--acc3); opacity: .7; }
+.alert-card.ack   { opacity: .5; }
+.alert-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; }
+.alert-icon { width: 32px; height: 32px; border-radius: 8px; display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
+.alert-icon.crit  { background: var(--acc4-dim); color: var(--acc4); }
+.alert-icon.warn  { background: var(--acc2-dim); color: var(--acc2); }
+.alert-icon.info  { background: var(--acc-dim);  color: var(--accent); }
+.alert-icon.ok    { background: var(--acc3-dim); color: var(--acc3); }
+.alert-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+.alert-meta  { font-size: 11px; color: var(--text2); font-family: 'IBM Plex Mono', monospace; }
+.alert-time  { font-size: 11px; color: var(--text3); white-space: nowrap; margin-left: auto; flex-shrink: 0; }
+.sev-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+  border-radius: 20px; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; }
+.sev-crit { background: var(--acc4-dim); color: var(--acc4); }
+.sev-warn { background: var(--acc2-dim); color: var(--acc2); }
+.sev-info { background: var(--acc-dim);  color: var(--accent); }
+.sev-ok   { background: var(--acc3-dim); color: var(--acc3); }
+
+/* SERVICE CHECKS */
+.svc-row { display: flex; align-items: center; gap: 10px; padding: 9px 16px;
+  border-bottom: 1px solid var(--border2); font-size: 12px; }
+.svc-row:last-child { border-bottom: none; }
+.svc-row:hover { background: var(--hover); }
+.svc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.svc-dot.ok   { background: var(--acc3); box-shadow: 0 0 6px var(--acc3); }
+.svc-dot.warn { background: var(--acc2); box-shadow: 0 0 6px var(--acc2); }
+.svc-dot.crit { background: var(--acc4); box-shadow: 0 0 6px var(--acc4); animation: blink 1s infinite; }
+.svc-dot.unk  { background: var(--text3); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+.svc-name  { font-weight: 500; color: var(--text); min-width: 90px; }
+.svc-vm    { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--text3);
+  background: var(--hover); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; }
+.svc-resp  { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text2); margin-left: auto; }
+.svc-status { font-size: 11px; font-weight: 600; min-width: 50px; text-align: right; }
+.svc-ok   { color: var(--acc3); }
+.svc-warn { color: var(--acc2); }
+.svc-crit { color: var(--acc4); }
+
+/* LIVE ALERT TOAST STACK */
+.alert-toast-stack {
+  position: fixed; bottom: 20px; right: 20px; z-index: 400;
+  display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none;
+}
+.alert-toast {
+  pointer-events: all; width: 320px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  animation: slideRight .3s ease; transition: opacity .3s;
+}
+@keyframes slideRight { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.alert-toast-bar { height: 3px; }
+.alert-toast-body { padding: 11px 14px; display: flex; align-items: flex-start; gap: 10px; }
+.alert-toast-txt { flex: 1; }
+.alert-toast-title { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.alert-toast-sub   { font-size: 11px; color: var(--text2); font-family: 'IBM Plex Mono', monospace; }
+.alert-toast-close { color: var(--text3); cursor: pointer; font-size: 13px; flex-shrink: 0; }
+.alert-toast-close:hover { color: var(--text); }
+
+/* DASHBOARD EXTRA */
+.top-vm-row { display: flex; align-items: center; gap: 10px; padding: 9px 16px;
+  border-bottom: 1px solid var(--border2); }
+.top-vm-row:last-child { border-bottom: none; }
+.top-vm-row:hover { background: var(--hover); }
+.cluster-compare-bar { height: 8px; border-radius: 4px; overflow: hidden; background: var(--hover);
+  display: flex; margin: 4px 0 12px; }
+.cluster-compare-seg { height: 100%; transition: width .5s ease; }
+
+/* SETTINGS */
+.settings-layout { display: flex; gap: 0; height: 100%; }
+.settings-tabs {
+  width: 200px; flex-shrink: 0; background: var(--card);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 0;
+  align-self: flex-start;
+}
+.settings-tab {
+  display: flex; align-items: center; gap: 9px; padding: 9px 14px;
+  cursor: pointer; font-size: 13px; color: var(--text2); transition: all .15s;
+  border-radius: 0; position: relative;
+}
+.settings-tab:hover { color: var(--text); background: var(--hover); }
+.settings-tab.active { color: var(--accent); background: var(--acc-dim); font-weight: 500; }
+.settings-tab.active::before {
+  content:''; position: absolute; left: 0; top:0; bottom:0; width:2px;
+  background: var(--accent); border-radius: 0 2px 2px 0;
+}
+.settings-tab-sep { height: 1px; background: var(--border2); margin: 5px 10px; }
+.settings-content { flex: 1; padding-left: 20px; }
+.settings-section { margin-bottom: 24px; }
+.settings-section-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--text3); margin-bottom: 12px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border2);
+}
+.settings-row {
+  display: flex; align-items: flex-start; gap: 16px; padding: 12px 0;
+  border-bottom: 1px solid var(--border2);
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row-label { width: 200px; flex-shrink: 0; }
+.settings-row-key { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+.settings-row-desc { font-size: 11.5px; color: var(--text2); line-height: 1.5; }
+.settings-row-ctrl { flex: 1; }
+.settings-input {
+  width: 100%; background: var(--hover); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 12px; color: var(--text); font-family: inherit; font-size: 13px; outline: none;
+  transition: border-color .15s;
+}
+.settings-input:focus { border-color: var(--accent); }
+.settings-input.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.settings-select {
+  width: 100%; background: var(--hover); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 12px; color: var(--text); font-family: inherit; font-size: 13px; outline: none;
+}
+.settings-toggle {
+  width: 40px; height: 22px; border-radius: 11px; cursor: pointer;
+  transition: background .2s; position: relative; flex-shrink: 0;
+}
+.settings-toggle-knob {
+  position: absolute; top: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: white; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+.api-key-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 7px; margin-bottom: 8px;
+}
+.api-key-row:hover { border-color: var(--accent); }
+.api-key-name { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; }
+.api-key-val {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--text2);
+  background: var(--hover); border: 1px solid var(--border); border-radius: 5px;
+  padding: 4px 10px; letter-spacing: .04em; flex: 2;
+}
+.api-key-meta { font-size: 11px; color: var(--text3); flex-shrink: 0; }
+.ldap-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 20px; font-size: 12px; font-weight: 500; margin-bottom: 16px;
+}
+.ldap-ok   { background: var(--acc3-dim); color: var(--acc3); border: 1px solid var(--acc3); }
+.ldap-fail { background: var(--acc4-dim); color: var(--acc4); border: 1px solid var(--acc4); }
+.ldap-unk  { background: var(--hover);    color: var(--text2); border: 1px solid var(--border); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag-item { display: flex; align-items: center; gap: 4px; padding: 3px 8px;
+  background: var(--acc-dim); color: var(--accent); border: 1px solid var(--accent);
+  border-radius: 20px; font-size: 11px; }
+.tag-item-del { cursor: pointer; opacity:.6; font-size:11px; }
+.tag-item-del:hover { opacity:1; color: var(--acc4); }
+.notif-channel { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding:14px 16px; margin-bottom:8px; }
+.nc-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.nc-icon { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+/* RESPONSIVE */
+@media (max-width: 1100px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+.ip-table-screen {}
+.ip-stat-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.ip-stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 16px; flex: 1; min-width: 140px; }
+.ip-stat-val { font-size: 22px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+.ip-stat-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.ip-filter-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ip-row-free { color: var(--acc3) !important; font-style: italic; }
+.subnet-header { background: var(--hover); font-size: 11px; font-weight: 700;
+  color: var(--text3); text-transform: uppercase; letter-spacing: .07em; }
+.ip-copy {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  padding: 2px 6px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px; transition: all .15s;
+}
+.ip-copy:hover { background: var(--acc-dim); color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── MOCK DATA ────────────────────────────────────────────────────────────────
+let CLUSTERS = [
+  {
+    id: 'dc-moscow', name: 'DC Moscow', location: 'Moscow, RU', color: '#3b82f6',
+    nodes: [
+      { id: 'pve-node01', status: 'online',  cpu: 42, mem: 67, disk: 54, uptime: '14d 6h 22m', vms: 4, ip: '192.168.1.10' },
+      { id: 'pve-node02', status: 'online',  cpu: 18, mem: 45, disk: 31, uptime: '7d 2h 11m',  vms: 3, ip: '192.168.1.11' },
+      { id: 'pve-node03', status: 'offline', cpu: 0,  mem: 0,  disk: 0,  uptime: '—',           vms: 0, ip: '192.168.1.12' },
+    ],
+    vms: [
+      { id: 100, name: 'debian-web',   type: 'vm', node: 'pve-node01', status: 'running', cpu: 12, mem: 2048, maxmem: 4096, disk: 32,  uptime: '5d 4h',  ip: '10.0.1.10',  os: 'Debian 12',    cores: 2 },
+      { id: 101, name: 'ubuntu-db',    type: 'vm', node: 'pve-node01', status: 'running', cpu: 28, mem: 6144, maxmem: 8192, disk: 120, uptime: '12d 2h', ip: '10.0.1.11',  os: 'Ubuntu 22.04', cores: 4 },
+      { id: 102, name: 'win-dev',      type: 'vm', node: 'pve-node02', status: 'stopped', cpu: 0,  mem: 0,    maxmem: 8192, disk: 80,  uptime: '—',      ip: '—',          os: 'Windows 11',   cores: 4 },
+      { id: 103, name: 'gitlab-ci',    type: 'vm', node: 'pve-node01', status: 'running', cpu: 55, mem: 3072, maxmem: 4096, disk: 60,  uptime: '3d 14h', ip: '10.0.1.12',  os: 'Debian 12',    cores: 2 },
+      { id: 104, name: 'monitoring',   type: 'vm', node: 'pve-node02', status: 'running', cpu: 8,  mem: 1024, maxmem: 2048, disk: 20,  uptime: '7d 2h',  ip: '10.0.1.20',  os: 'Ubuntu 22.04', cores: 1 },
+      { id: 200, name: 'nginx-proxy',  type: 'ct', node: 'pve-node01', status: 'running', cpu: 3,  mem: 512,  maxmem: 1024, disk: 8,   uptime: '14d 5h', ip: '10.0.1.100', os: 'Alpine 3.18',  cores: 1 },
+      { id: 201, name: 'redis-cache',  type: 'ct', node: 'pve-node02', status: 'running', cpu: 6,  mem: 768,  maxmem: 1024, disk: 4,   uptime: '7d 1h',  ip: '10.0.1.101', os: 'Debian 12',    cores: 1 },
+      { id: 202, name: 'backup-agent', type: 'ct', node: 'pve-node02', status: 'paused',  cpu: 0,  mem: 256,  maxmem: 512,  disk: 2,   uptime: '—',      ip: '10.0.1.102', os: 'Alpine 3.18',  cores: 1 },
+    ],
+  },
+  {
+    id: 'dc-spb', name: 'DC Saint Petersburg', location: 'SPb, RU', color: '#10b981',
+    nodes: [
+      { id: 'spb-node01', status: 'online',  cpu: 31, mem: 52, disk: 40, uptime: '3d 11h 5m',  vms: 3, ip: '10.10.0.10' },
+      { id: 'spb-node02', status: 'online',  cpu: 74, mem: 88, disk: 71, uptime: '3d 11h 2m',  vms: 4, ip: '10.10.0.11' },
+    ],
+    vms: [
+      { id: 300, name: 'k8s-master',   type: 'vm', node: 'spb-node01', status: 'running', cpu: 22, mem: 4096, maxmem: 8192, disk: 50,  uptime: '3d 10h', ip: '10.10.1.1',  os: 'Ubuntu 22.04', cores: 4 },
+      { id: 301, name: 'k8s-worker-1', type: 'vm', node: 'spb-node01', status: 'running', cpu: 41, mem: 7168, maxmem: 8192, disk: 80,  uptime: '3d 10h', ip: '10.10.1.2',  os: 'Ubuntu 22.04', cores: 8 },
+      { id: 302, name: 'k8s-worker-2', type: 'vm', node: 'spb-node02', status: 'running', cpu: 68, mem: 7680, maxmem: 8192, disk: 80,  uptime: '3d 9h',  ip: '10.10.1.3',  os: 'Ubuntu 22.04', cores: 8 },
+      { id: 303, name: 'postgres-ha',  type: 'vm', node: 'spb-node02', status: 'running', cpu: 85, mem: 14336,maxmem:16384, disk: 500, uptime: '3d 8h',  ip: '10.10.1.10', os: 'Debian 12',    cores: 8 },
+      { id: 400, name: 'haproxy',      type: 'ct', node: 'spb-node01', status: 'running', cpu: 4,  mem: 512,  maxmem: 1024, disk: 4,   uptime: '3d 11h', ip: '10.10.1.50', os: 'Alpine 3.18',  cores: 1 },
+      { id: 401, name: 'vault',        type: 'ct', node: 'spb-node02', status: 'running', cpu: 2,  mem: 256,  maxmem: 512,  disk: 2,   uptime: '3d 10h', ip: '10.10.1.51', os: 'Debian 12',    cores: 1 },
+      { id: 402, name: 'ci-runner',    type: 'ct', node: 'spb-node02', status: 'stopped', cpu: 0,  mem: 0,    maxmem: 2048, disk: 20,  uptime: '—',      ip: '—',          os: 'Alpine 3.18',  cores: 2 },
+    ],
+  },
+  {
+    id: 'dc-cloud', name: 'Cloud Backup', location: 'Hetzner, DE', color: '#f59e0b',
+    nodes: [
+      { id: 'htz-node01', status: 'online',  cpu: 9,  mem: 28, disk: 62, uptime: '21d 4h 0m',  vms: 2, ip: '95.216.10.1' },
+      { id: 'htz-node02', status: 'online',  cpu: 5,  mem: 19, disk: 44, uptime: '21d 3h 58m', vms: 1, ip: '95.216.10.2' },
+    ],
+    vms: [
+      { id: 500, name: 'backup-srv',   type: 'vm', node: 'htz-node01', status: 'running', cpu: 9,  mem: 2048, maxmem: 4096, disk: 800, uptime: '21d 4h', ip: '10.0.0.1',  os: 'Debian 12',    cores: 2 },
+      { id: 501, name: 'offsite-mirror',type:'vm', node: 'htz-node01', status: 'running', cpu: 3,  mem: 1024, maxmem: 2048, disk: 1200,uptime: '21d 3h', ip: '10.0.0.2',  os: 'Debian 12',    cores: 2 },
+      { id: 502, name: 'vpn-gateway',  type: 'ct', node: 'htz-node02', status: 'running', cpu: 1,  mem: 128,  maxmem: 256,  disk: 2,   uptime: '21d 3h', ip: '10.0.0.50', os: 'Alpine 3.18',  cores: 1 },
+    ],
+  },
+];
+
+// backward-compat globals (updated by App via setCurrentCluster)
+let NODES = CLUSTERS[0].nodes;
+let VMS   = CLUSTERS[0].vms;
+
+const STORAGE = [
+  { id: 'local-lvm', name: 'local-lvm', type: 'LVM-Thin', node: 'pve-node01', used: 428, total: 800, shared: false, content: 'images, rootdir', active: true },
+  { id: 'nfs-share', name: 'nfs-share', type: 'NFS',      node: 'all',        used: 1240, total: 4096, shared: true, content: 'backup, iso', active: true },
+  { id: 'ceph-pool', name: 'ceph-rbd',  type: 'Ceph RBD', node: 'all',        used: 980, total: 3000, shared: true, content: 'images', active: true },
+  { id: 'local-iso', name: 'local-iso', type: 'Directory', node: 'pve-node01', used: 18, total: 100, shared: false, content: 'iso, vztmpl', active: true },
+];
+
+const LOGS = [
+  { id: 1, time: '14:32:11', status: 'ok',  msg: 'VM 101 ubuntu-db: backup completed successfully', node: 'pve-node01', user: 'root@pam' },
+  { id: 2, time: '13:58:44', status: 'ok',  msg: 'CT 200 nginx-proxy: started', node: 'pve-node01', user: 'admin@pve' },
+  { id: 3, time: '13:22:09', status: 'err', msg: 'VM 102 win-dev: shutdown timeout, force stopped', node: 'pve-node02', user: 'root@pam' },
+  { id: 4, time: '12:45:33', status: 'ok',  msg: 'VM 103 gitlab-ci: live migration completed pve01→pve02', node: 'pve-node02', user: 'root@pam' },
+  { id: 5, time: '12:10:17', status: 'run', msg: 'Storage sync nfs-share: 1.2 GB transferred', node: 'all', user: 'root@pam' },
+  { id: 6, time: '11:55:02', status: 'ok',  msg: 'VM 104 monitoring: snapshot \'daily-auto\' created', node: 'pve-node02', user: 'root@pam' },
+  { id: 7, time: '10:30:58', status: 'ok',  msg: 'CT 201 redis-cache: memory limit updated 512→1024 MB', node: 'pve-node02', user: 'admin@pve' },
+  { id: 8, time: '09:15:44', status: 'err', msg: 'Node pve-node03: connection lost — STONITH triggered', node: 'pve-node03', user: 'system' },
+  { id: 9, time: '08:44:20', status: 'ok',  msg: 'User devops@pve: permissions updated on /vms/104', node: '—', user: 'root@pam' },
+  { id: 10,time: '07:00:00', status: 'ok',  msg: 'Scheduled backup: 7 VMs backed up (0 errors)', node: 'all', user: 'root@pam' },
+];
+
+const USERS = [
+  { id: 'root@pam',   name: 'root',    realm: 'PAM',  role: 'Administrator', groups: ['admin'], last: '14:29', enabled: true },
+  { id: 'admin@pve',  name: 'admin',   realm: 'PVE',  role: 'PVEAdmin',      groups: ['admin'], last: '13:51', enabled: true },
+  { id: 'devops@pve', name: 'devops',  realm: 'PVE',  role: 'PVEVMUser',     groups: ['devops'], last: '12:05', enabled: true },
+  { id: 'monitor@pve',name: 'monitor', realm: 'PVE',  role: 'PVEAuditor',    groups: ['readonly'], last: '09:12', enabled: true },
+  { id: 'ci@pve',     name: 'ci-bot',  realm: 'PVE',  role: 'PVEVMUser',     groups: ['devops'], last: '07:00', enabled: false },
+];
+
+const NETWORK = [
+  { id: 'vmbr0', type: 'bridge', iface: 'eth0', ip: '192.168.1.10/24', gw: '192.168.1.1', vlan: '—', rx: '1.2 MB/s', tx: '0.4 MB/s', active: true, ports: 'eth0, vnet100, vnet101' },
+  { id: 'vmbr1', type: 'bridge', iface: 'eth1', ip: '10.0.0.1/24',     gw: '—',           vlan: '—', rx: '4.8 MB/s', tx: '2.1 MB/s', active: true, ports: 'eth1, vnet102, vnet200' },
+  { id: 'bond0', type: 'bond',   iface: 'eth2+eth3', ip: '—',          gw: '—',           vlan: '—', rx: '280 KB/s', tx: '120 KB/s', active: true, ports: 'eth2, eth3' },
+  { id: 'eth0',  type: 'eth',    iface: 'eth0', ip: '—',               gw: '—',           vlan: '—', rx: '1.2 MB/s', tx: '0.4 MB/s', active: true, ports: '—' },
+  { id: 'eth1',  type: 'eth',    iface: 'eth1', ip: '—',               gw: '—',           vlan: '—', rx: '4.8 MB/s', tx: '2.1 MB/s', active: true, ports: '—' },
+];
+
+const CLUSTER_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#14b8a6', '#ef4444'];
+const DEFAULT_USER = { username: 'root', displayName: 'root', role: 'Administrator', source: 'PAM' };
+
+function apiJson(url, options = {}) {
+  return fetch(url, options).then(async (response) => {
+    const text = await response.text();
+    let payload = null;
+    try { payload = text ? JSON.parse(text) : null; } catch (_) {}
+    if (!response.ok) {
+      const message = payload?.error || payload?.message || response.statusText || 'Request failed';
+      throw new Error(message);
+    }
+    return payload;
+  });
+}
+
+function parseHostMeta(url) {
+  try {
+    const parsed = new URL(url);
+    return {
+      host: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? '443' : '80'),
+      location: parsed.hostname,
+    };
+  } catch (_) {
+    return { host: url, port: '8006', location: url };
+  }
+}
+
+function formatUptime(seconds) {
+  const total = Number(seconds) || 0;
+  if (!total) return '—';
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days) return `${days}d ${hours}h`;
+  if (hours) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+function safePercent(used, max) {
+  if (!max) return 0;
+  return Math.max(0, Math.min(100, Math.round((used / max) * 100)));
+}
+
+function alertTimeLabel(value) {
+  if (!value) return 'just now';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const diff = Math.max(1, Math.round((Date.now() - date.getTime()) / 1000));
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.round(diff / 3600)}h ago`;
+  return `${Math.round(diff / 86400)}d ago`;
+}
+
+function normalizeAlertSeverity(value) {
+  const severity = String(value || 'info').toLowerCase();
+  if (severity === 'critical') return 'crit';
+  if (severity === 'warning') return 'warn';
+  if (severity === 'info') return 'info';
+  return severity === 'ok' ? 'ok' : 'info';
+}
+
+function mapAlertRecord(item, index) {
+  return {
+    id: item?.id || `alert-${index}`,
+    sev: normalizeAlertSeverity(item?.severity),
+    title: item?.title || item?.message || 'Alert',
+    vm: item?.vmName || item?.sourceId || item?.node || item?.source || item?.configName || 'system',
+    msg: item?.message || item?.title || 'No details',
+    time: alertTimeLabel(item?.timestamp || item?.createdAt || item?.updatedAt),
+    acked: Boolean(item?.read),
+    sourceType: item?.sourceType || '',
+    sourceId: item?.sourceId || '',
+    source: item?.source || '',
+    configName: item?.configName || '',
+    raw: item,
+  };
+}
+
+function buildClusterViewModel(index, config, cluster, stats, vms) {
+  const meta = parseHostMeta(config.url || '');
+  const statsNodes = new Map((stats?.nodes || []).map((node) => [node.name, node]));
+  const nodeVmCount = {};
+  (vms || []).forEach((vm) => {
+    nodeVmCount[vm.node] = (nodeVmCount[vm.node] || 0) + 1;
+  });
+
+  const nodes = (cluster?.nodes || []).map((node) => {
+    const statNode = statsNodes.get(node.name) || {};
+    return {
+      id: node.name,
+      name: node.name,
+      status: node.status || statNode.status || 'unknown',
+      cpu: Math.round(node.cpu || (Number(statNode.cpu || 0) * 100)),
+      mem: Math.round(node.memory || safePercent(statNode.mem || 0, statNode.maxmem || 0)),
+      disk: Math.round(safePercent(statNode.disk || 0, statNode.maxdisk || 0)),
+      uptime: formatUptime(node.uptime),
+      vms: nodeVmCount[node.name] || 0,
+      ip: node.ip || statNode.ip || '—',
+    };
+  });
+
+  return {
+    id: config.id,
+    configId: config.id,
+    name: config.name || cluster?.name || `Cluster ${index + 1}`,
+    location: meta.location,
+    color: CLUSTER_COLORS[index % CLUSTER_COLORS.length],
+    nodes,
+    vms: (vms || []).map((vm) => ({
+      id: vm.vmid,
+      name: vm.name || `VM ${vm.vmid}`,
+      type: vm.type || 'vm',
+      node: vm.node,
+      status: vm.status || 'unknown',
+      cpu: Math.round(vm.cpu || 0),
+      mem: Number(vm.mem || 0),
+      maxmem: Number(vm.maxmem || 0),
+      disk: Math.max(1, Math.round((Number(vm.maxdisk || 0) / 1024 / 1024 / 1024) || 0)),
+      uptime: formatUptime(vm.uptime),
+      ip: vm.ip || '—',
+      os: vm.osInfo?.name || vm.osInfo?.type || vm.notes || 'Unknown OS',
+      cores: Number(vm.maxcpu || vm.cpus || 1),
+      metrics: vm.metrics || [],
+    })),
+    stats: stats || null,
+    rawConfig: config,
+    quorate: cluster?.quorate !== false,
+  };
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const fmtMem = mb => mb >= 1024 ? `${(mb/1024).toFixed(1)} GB` : `${mb} MB`;
+const fmtPct = (v, m) => `${Math.round(v/m*100)}%`;
+const randHist = (base, variance = 20, n = 30) =>
+  Array.from({length: n}, (_, i) => Math.max(2, Math.min(99,
+    base + Math.sin(i*0.7)*variance*0.5 + (Math.random()-0.5)*variance)));
+
+// ── SPARKLINE ────────────────────────────────────────────────────────────────
+function Sparkline({ data, color='#3b82f6', w=120, h=36, fill=true }) {
+  const max = Math.max(...data, 1);
+  const pts = data.map((v,i) => [i/(data.length-1)*w, h-(v/max)*(h-2)-1]);
+  const d = pts.map((p,i) => (i===0?`M`:` L`) + p[0].toFixed(1)+','+p[1].toFixed(1)).join('');
+  const area = d + ` L${w},${h} L0,${h} Z`;
+  return (
+    <svg width={w} height={h} style={{display:'block', overflow:'hidden'}}>
+      {fill && <path d={area} fill={color} fillOpacity={0.12} />}
+      <path d={d} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// ── DONUT ────────────────────────────────────────────────────────────────────
+function Donut({ value, color, size=72 }) {
+  const r=28, cx=size/2, cy=size/2, circ=2*Math.PI*r;
+  const dash = (value/100)*circ;
+  return (
+    <svg width={size} height={size}>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--hover)" strokeWidth="7"/>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="7"
+        strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
+        style={{transform:`rotate(-90deg)`, transformOrigin:'center', transition:'stroke-dasharray 0.5s ease'}}/>
+      <text x={cx} y={cy+1} textAnchor="middle" dominantBaseline="middle"
+        fill="var(--text)" fontSize="13" fontFamily="IBM Plex Mono" fontWeight="500">
+        {value}%
+      </text>
+    </svg>
+  );
+}
+
+// ── ICONS ────────────────────────────────────────────────────────────────────
+const Icon = ({ name, size=14, color='currentColor' }) => {
+  const icons = {
+    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
+    server: <><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></>,
+    storage: <><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"/></>,
+    network: <><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><line x1="6" y1="6" x2="10" y2="10"/><line x1="18" y1="6" x2="14" y2="10"/><line x1="6" y1="18" x2="10" y2="14"/><line x1="18" y1="18" x2="14" y2="14"/></>,
+    users: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>,
+    logs: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10,9 9,9 8,9"/></>,
+    vm: <><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></>,
+    play: <><polygon points="5,3 19,12 5,21"/></>,
+    stop: <><rect x="3" y="3" width="18" height="18" rx="2"/></>,
+    pause: <><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></>,
+    migrate: <><path d="M5 12h14M12 5l7 7-7 7"/></>,
+    console: <><polyline points="4,17 10,11 4,5"/><line x1="12" y1="19" x2="20" y2="19"/></>,
+    ssh: <><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8,10 10,12 8,14"/><line x1="12" y1="14" x2="16" y2="14"/></>,
+    trash: <><polyline points="3,6 5,6 21,6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>,
+    plus: <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+    bell: <><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></>,
+    search: <><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
+    cpu: <><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="2" x2="9" y2="4"/><line x1="15" y1="2" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="15" y1="20" x2="15" y2="22"/><line x1="2" y1="9" x2="4" y2="9"/><line x1="2" y1="15" x2="4" y2="15"/><line x1="20" y1="9" x2="22" y2="9"/><line x1="20" y1="15" x2="22" y2="15"/></>,
+    close: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+    check: <><polyline points="20,6 9,17 4,12"/></>,
+    warning: <><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>,
+    refresh: <><polyline points="23,4 23,10 17,10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
+    chevron_right: <><polyline points="9,18 15,12 9,6"/></>,
+    chevron_down: <><polyline points="6,9 12,15 18,9"/></>,
+    grid: <><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></>,
+    eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>,
+    lock: <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
+    layers: <><polygon points="12,2 2,7 12,12 22,7"/><polyline points="2,17 12,22 22,17"/><polyline points="2,12 12,17 22,12"/></>,
+    activity: <><polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/></>,
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {icons[name]}
+    </svg>
+  );
+};
+
+// ── LIVE DATA HOOK ────────────────────────────────────────────────────────────
+function useLiveData(base) {
+  const [val, setVal] = useState(base);
+  useEffect(() => {
+    const t = setInterval(() => setVal(v => Math.max(2, Math.min(97, v + (Math.random()-0.5)*8))), 2000);
+    return () => clearInterval(t);
+  }, []);
+  return Math.round(val);
+}
+
+function useHistory(base, variance=18) {
+  const [hist, setHist] = useState(() => randHist(base, variance));
+  const curRef = useRef(base);
+  useEffect(() => {
+    const t = setInterval(() => {
+      curRef.current = Math.max(2, Math.min(97, curRef.current + (Math.random()-0.5)*8));
+      setHist(h => [...h.slice(1), Math.round(curRef.current)]);
+    }, 2000);
+    return () => clearInterval(t);
+  }, []);
+  return hist;
+}
+
+// ── DASHBOARD SCREEN ─────────────────────────────────────────────────────────
+function DashboardScreen({ cluster }) {
+  const nodes = cluster.nodes;
+  const vms   = cluster.vms;
+  const liveCpus = nodes.map(n => useLiveData(n.cpu));
+  const liveRams = nodes.map(n => useLiveData(n.mem));
+  const h1 = useHistory(nodes[0]?.cpu || 30);
+  const netHist = useHistory(55, 30);
+  const onlineNodes = nodes.filter(n => n.status === 'online');
+  const totalCpu = onlineNodes.length ? Math.round(liveCpus.filter((_,i)=>nodes[i].status==='online').reduce((a,b)=>a+b,0)/onlineNodes.length) : 0;
+  const totalRam = onlineNodes.length ? Math.round(liveRams.filter((_,i)=>nodes[i].status==='online').reduce((a,b)=>a+b,0)/onlineNodes.length) : 0;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Обзор — {cluster.name}</div>
+          <div className="page-sub">{cluster.location} · {onlineNodes.length} активных узлов из {nodes.length}</div>
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          <button className="btn btn-ghost"><Icon name="refresh" size={13}/>Обновить</button>
+          <button className="btn btn-primary"><Icon name="plus" size={13}/>Создать VM</button>
+        </div>
+      </div>
+
+      <div className="stat-grid mb20">
+        {[
+          { label:'Виртуальных машин', value: vms.filter(v=>v.type==='vm').length, sub:`${vms.filter(v=>v.status==='running'&&v.type==='vm').length} запущено`, color:'var(--accent)', icon:'vm' },
+          { label:'Контейнеров LXC',  value: vms.filter(v=>v.type==='ct').length,  sub:`${vms.filter(v=>v.status==='running'&&v.type==='ct').length} запущено`,  color:'#8b5cf6', icon:'layers' },
+          { label:'Avg CPU', value:`${totalCpu}%`, sub:`${onlineNodes.length} активных узлов`, color:'var(--acc2)', icon:'cpu', mono:true },
+          { label:'Avg RAM', value:`${totalRam}%`, sub:'использование памяти', color:'var(--acc3)', icon:'activity', mono:true },
+        ].map((s,i) => (
+          <div className="stat-card" key={i}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+              <div className="stat-label">{s.label}</div>
+              <div style={{opacity:.5}}><Icon name={s.icon} size={16} color={s.color}/></div>
+            </div>
+            <div className="stat-value" style={{fontSize: s.mono?'24px':'28px', color: s.color}}>{s.value}</div>
+            <div className="stat-footer">{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid-3 mb14" style={{gridTemplateColumns:`repeat(${Math.min(nodes.length,3)},1fr)`}}>
+        {nodes.map((n,ni) => (
+          <div className="node-card" key={n.id}>
+            <div className="node-header">
+              <div className={`status-dot status-${n.status==='online'?'online':'offline'}`}/>
+              <div>
+                <div className="node-name" style={{fontFamily:'IBM Plex Mono',fontSize:12}}>{n.id}</div>
+                <div className="node-uptime" style={{fontSize:11}}>{n.ip} · {n.uptime}</div>
+              </div>
+              <div style={{marginLeft:'auto',fontSize:11,color:'var(--text2)'}}>
+                <span style={{color: n.status==='online'?'var(--acc3)':'var(--text3)'}}>{n.status}</span>
+              </div>
+            </div>
+            {n.status === 'online' ? (
+              <div style={{display:'flex',flexDirection:'column',gap:8}}>
+                {[
+                  {label:'CPU',  val: liveCpus[ni], cls:'cpu'},
+                  {label:'RAM',  val: liveRams[ni], cls:'ram'},
+                  {label:'Disk', val: n.disk,        cls:'disk'},
+                ].map(r => (
+                  <div className="progress-row" key={r.label}>
+                    <div className="progress-label">{r.label}</div>
+                    <div className="progress-bar">
+                      <div className={`progress-fill ${r.cls} ${r.val>85?'pct-high':''}`} style={{width:`${r.val}%`}}/>
+                    </div>
+                    <div className="progress-val">{r.val}%</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{textAlign:'center',padding:'18px 0',color:'var(--text3)',fontSize:12}}>Узел недоступен</div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">CPU нагрузка ({nodes[0]?.id})</div>
+            <div style={{fontFamily:'IBM Plex Mono',fontSize:13,color:'var(--accent)'}}>{liveCpus[0]}%</div>
+          </div>
+          <div className="card-body" style={{paddingTop:8}}>
+            <Sparkline data={h1} color="var(--accent)" w={null} h={80}/>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:10,color:'var(--text3)',marginTop:4}}>
+              <span>30 мин назад</span><span>сейчас</span>
+            </div>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">Сетевой трафик</div>
+            <div style={{fontFamily:'IBM Plex Mono',fontSize:13,color:'#8b5cf6'}}>↑↓ 6.0 MB/s</div>
+          </div>
+          <div className="card-body" style={{paddingTop:8}}>
+            <Sparkline data={netHist} color="#8b5cf6" h={80}/>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:10,color:'var(--text3)',marginTop:4}}>
+              <span>30 мин назад</span><span>сейчас</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{marginTop:14}}>
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">Последние задачи</div>
+            <span style={{fontSize:11,color:'var(--accent)',cursor:'pointer'}}>Все логи →</span>
+          </div>
+          {LOGS.slice(0,5).map(l => (
+            <div className="log-row" key={l.id}>
+              <span className="log-time">{l.time}</span>
+              <span className={`log-status log-${l.status}`}>
+                {l.status==='ok'?<Icon name="check" size={8}/>:l.status==='err'?<Icon name="close" size={8}/>:'•'}
+              </span>
+              <span className="log-msg">{l.msg}</span>
+              <span className="log-node">{l.node}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SSH MODAL ─────────────────────────────────────────────────────────────────
+function SSHModal({ vm, onClose, onToast }) {
+  const [input, setInput] = useState('');
+  const [tabs, setTabs] = useState([{ id: 1, vm }]);
+  const [activeTab, setActiveTab] = useState(1);
+  const termRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const boot = [
+    { t: 'cmd',  s: `ssh root@${vm.ip}` },
+    { t: 'info', s: `The authenticity of host '${vm.ip}' can't be established.` },
+    { t: 'ok',   s: `Warning: Permanently added '${vm.ip}' to known hosts.` },
+    { t: 'ok',   s: `Connected to ${vm.name} (${vm.os}) — root@${vm.node}` },
+    { t: 'out',  s: `Last login: Mon Apr 21 14:32:11 2026 from 192.168.1.1` },
+    { t: 'out',  s: '' },
+  ];
+
+  const [lines, setLines] = useState(boot);
+
+  useEffect(() => {
+    if (termRef.current) termRef.current.scrollTop = termRef.current.scrollHeight;
+  }, [lines]);
+
+  useEffect(() => { inputRef.current?.focus(); }, [activeTab]);
+
+  const FAKE_RESPONSES = {
+    'uptime': [`${vm.name}: up ${vm.uptime}, load average: 0.42, 0.38, 0.31`],
+    'uname -a': [`Linux ${vm.name} 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2024-02-01) x86_64 GNU/Linux`],
+    'df -h': ['Filesystem      Size  Used Avail Use% Mounted on', `/dev/sda1       ${vm.disk}G   ${Math.round(vm.disk*0.6)}G  ${Math.round(vm.disk*0.4)}G  60% /`, 'tmpfs           7.8G     0  7.8G   0% /dev/shm'],
+    'free -h': ['              total    used    free  shared  buff/cache', `Mem:          ${fmtMem(vm.maxmem)}   ${fmtMem(vm.mem)}  ${fmtMem(vm.maxmem-vm.mem)}    88M     2.1G`, `Swap:          2.0G   124M   1.9G`],
+    'ps aux | head': ['USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND', `root         1  0.0  0.0 168392  9856 ?        Ss   Apr14   0:08 /sbin/init`, `root       856  ${vm.cpu}.${Math.floor(Math.random()*9)}  1.2 1234567 98765 ?       Ss   Apr14  12:44 nginx: master`],
+    'ip a': [`1: lo: <LOOPBACK,UP> mtu 65536`, `    inet 127.0.0.1/8 scope host lo`, `2: eth0: <BROADCAST,MULTICAST,UP> mtu 1500`, `    inet ${vm.ip}/24 brd 10.0.1.255 scope global eth0`],
+    'ls /': ['bin   boot  dev  etc  home  lib  lib64  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var'],
+    'whoami': ['root'],
+    'hostname': [vm.name],
+    'exit': ['__EXIT__'],
+  };
+
+  const runCmd = () => {
+    const cmd = input.trim();
+    if (!cmd) return;
+    const newLines = [...lines, { t: 'cmd', s: cmd }];
+    const resp = FAKE_RESPONSES[cmd] || FAKE_RESPONSES[cmd.split(' ')[0]] || [`bash: ${cmd}: command not found`];
+    if (resp[0] === '__EXIT__') { onClose(); return; }
+    resp.forEach(r => newLines.push({ t: r.includes('not found') ? 'err' : 'out', s: r }));
+    setLines(newLines);
+    setInput('');
+  };
+
+  const addTab = () => {
+    const id = Date.now();
+    setTabs(t => [...t, { id, vm }]);
+    setLines(boot);
+    setActiveTab(id);
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal ssh-modal" onClick={e => e.stopPropagation()}>
+        <div className="ssh-tab-bar">
+          {tabs.map(tab => (
+            <div key={tab.id} className={`ssh-tab ${activeTab===tab.id?'active':''}`}
+              onClick={() => setActiveTab(tab.id)}>
+              <Icon name="ssh" size={11}/>
+              <span>root@{tab.vm.name}</span>
+              {tabs.length > 1 && (
+                <span className="ssh-tab-close" onClick={e=>{e.stopPropagation();setTabs(t=>t.filter(x=>x.id!==tab.id));setActiveTab(tabs[0].id);}}>✕</span>
+              )}
+            </div>
+          ))}
+          <div className="ssh-tab" onClick={addTab} title="Новая вкладка">
+            <Icon name="plus" size={11}/>
+          </div>
+          <div className="ssh-close-btn" onClick={onClose}>✕</div>
+        </div>
+
+        <div className="ssh-terminal" ref={termRef} onClick={() => inputRef.current?.focus()}>
+          {lines.map((l, i) => (
+            <div key={i} className={`ssh-line-${l.t}`}>{l.s || <>&nbsp;</>}</div>
+          ))}
+          <div style={{display:'flex',alignItems:'center',gap:4}}>
+            <span style={{color:'#3fb950'}}>root@{vm.name}:~#</span>
+            <span style={{color:'#c9d1d9',minWidth:4}}>&nbsp;</span>
+          </div>
+        </div>
+
+        <div className="ssh-input-row">
+          <span className="ssh-prompt">root@{vm.name}:~# </span>
+          <input ref={inputRef} className="ssh-input" value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => { if (e.key==='Enter') runCmd(); if (e.key==='Tab'){e.preventDefault();} }}
+            placeholder="введите команду..."
+            autoComplete="off" spellCheck={false}
+          />
+          <button className="btn btn-ghost" style={{padding:'4px 10px',fontSize:11}} onClick={runCmd}>
+            Enter
+          </button>
+        </div>
+
+        <div style={{padding:'8px 16px',background:'#0d1117',borderTop:'1px solid #30363d',
+          display:'flex',gap:12,flexWrap:'wrap', borderRadius:'0 0 10px 10px'}}>
+          {['uptime','free -h','df -h','ip a','ps aux | head','uname -a','whoami','exit'].map(cmd => (
+            <span key={cmd} style={{fontSize:10.5,color:'#8b949e',cursor:'pointer',
+              fontFamily:'IBM Plex Mono',padding:'1px 5px',borderRadius:3,
+              background:'#1c2128',border:'1px solid #30363d'}}
+              onClick={()=>{setInput(cmd);}}>
+              {cmd}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── IP TABLE SCREEN ───────────────────────────────────────────────────────────
+function IPTableScreen({ onToast }) {
+  const [search, setSearch] = useState('');
+  const [filterCluster, setFilterCluster] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [copied, setCopied] = useState(null);
+
+  // Build full IP map from all clusters
+  const allIPs = CLUSTERS.flatMap(c =>
+    c.vms
+      .filter(v => v.ip && v.ip !== '—')
+      .map(v => ({
+        ip: v.ip,
+        vmId: v.id, vmName: v.name, vmType: v.type,
+        vmStatus: v.status, node: v.node, os: v.os,
+        cluster: c.name, clusterId: c.id, clusterColor: c.color,
+        subnet: v.ip.split('.').slice(0,3).join('.') + '.0/24',
+      }))
+  ).sort((a,b) => {
+    const toNum = ip => ip.split('.').map(n=>n.padStart(3,'0')).join('');
+    return toNum(a.ip).localeCompare(toNum(b.ip));
+  });
+
+  const q = search.trim().toLowerCase();
+  const filtered = allIPs.filter(r => {
+    if (filterCluster !== 'all' && r.clusterId !== filterCluster) return false;
+    if (filterStatus !== 'all' && r.vmStatus !== filterStatus) return false;
+    if (q && !r.ip.includes(q) && !r.vmName.toLowerCase().includes(q) &&
+        !r.node.toLowerCase().includes(q) && !r.cluster.toLowerCase().includes(q) &&
+        !String(r.vmId).includes(q)) return false;
+    return true;
+  });
+
+  const subnets = [...new Set(filtered.map(r => r.subnet))];
+  const usedCount = allIPs.length;
+  const runningCount = allIPs.filter(r => r.vmStatus === 'running').length;
+  const clusterCounts = CLUSTERS.map(c => ({ ...c, cnt: allIPs.filter(r=>r.clusterId===c.id).length }));
+
+  const copyIP = (ip) => {
+    navigator.clipboard?.writeText(ip).catch(()=>{});
+    setCopied(ip); onToast(`📋 ${ip} скопирован`);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  function hi(text) {
+    const s = String(text); if (!q) return s;
+    const i = s.toLowerCase().indexOf(q);
+    if (i < 0) return s;
+    return <>{s.slice(0,i)}<mark style={{background:'var(--acc2)',color:'#1a1a1a',borderRadius:2,padding:'0 1px'}}>{s.slice(i,i+q.length)}</mark>{s.slice(i+q.length)}</>;
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Таблица IP-адресов</div>
+          <div className="page-sub">{usedCount} адресов · {[...new Set(allIPs.map(r=>r.subnet))].length} подсетей · все кластеры</div>
+        </div>
+        <button className="btn btn-ghost"><Icon name="refresh" size={13}/>Обновить</button>
+      </div>
+
+      {/* Stats */}
+      <div className="ip-stat-row">
+        <div className="ip-stat">
+          <div className="ip-stat-val">{usedCount}</div>
+          <div className="ip-stat-lbl">Занято адресов</div>
+        </div>
+        <div className="ip-stat">
+          <div className="ip-stat-val" style={{color:'var(--acc3)'}}>{runningCount}</div>
+          <div className="ip-stat-lbl">Активных VM</div>
+        </div>
+        <div className="ip-stat">
+          <div className="ip-stat-val">{[...new Set(allIPs.map(r=>r.subnet))].length}</div>
+          <div className="ip-stat-lbl">Подсетей /24</div>
+        </div>
+        {clusterCounts.map(c => (
+          <div className="ip-stat" key={c.id} style={{borderLeft:`3px solid ${c.color}`}}>
+            <div className="ip-stat-val" style={{color: c.color}}>{c.cnt}</div>
+            <div className="ip-stat-lbl">{c.name}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="ip-filter-row">
+        <div style={{position:'relative'}}>
+          <div style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--text3)',pointerEvents:'none'}}>
+            <Icon name="search" size={13}/>
+          </div>
+          <input className="inline-input" style={{paddingLeft:32,width:260,fontSize:13}}
+            placeholder="IP, имя, узел, кластер..."
+            value={search} onChange={e=>setSearch(e.target.value)}/>
+        </div>
+        <div className="filter-tabs" style={{marginBottom:0}}>
+          <div className={`filter-tab ${filterCluster==='all'?'active':''}`} onClick={()=>setFilterCluster('all')}>
+            Все <span className="count">{allIPs.length}</span>
+          </div>
+          {CLUSTERS.map(c=>(
+            <div key={c.id} className={`filter-tab ${filterCluster===c.id?'active':''}`}
+              onClick={()=>setFilterCluster(c.id)}
+              style={filterCluster===c.id?{borderColor:c.color,color:c.color,background:`${c.color}18`}:{}}>
+              {c.name} <span className="count">{allIPs.filter(r=>r.clusterId===c.id).length}</span>
+            </div>
+          ))}
+        </div>
+        <div className="filter-tabs" style={{marginBottom:0}}>
+          {[['all','Все'],['running','Running'],['stopped','Stopped']].map(([k,l])=>(
+            <div key={k} className={`filter-tab ${filterStatus===k?'active':''}`} onClick={()=>setFilterStatus(k)}>{l}</div>
+          ))}
+        </div>
+        {q && <div style={{fontSize:12,color:'var(--text2)',whiteSpace:'nowrap',marginLeft:'auto'}}>
+          Найдено: <b style={{color:'var(--text)'}}>{filtered.length}</b>
+        </div>}
+      </div>
+
+      {/* Table grouped by subnet */}
+      <div className="card">
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>IP адрес</th><th>ID</th><th>VM / CT</th><th>Тип</th>
+              <th>Статус</th><th>Узел</th><th>Кластер</th><th>ОС</th><th></th>
+            </tr></thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr><td colSpan={9} style={{textAlign:'center',padding:'32px',color:'var(--text3)'}}>
+                  Ничего не найдено
+                </td></tr>
+              ) : subnets.map(subnet => {
+                const rows = filtered.filter(r => r.subnet === subnet);
+                return (
+                  <React.Fragment key={subnet}>
+                    <tr>
+                      <td colSpan={9} style={{background:'var(--hover)',padding:'6px 14px',
+                        fontSize:10.5,fontWeight:700,color:'var(--text3)',letterSpacing:'.06em',
+                        textTransform:'uppercase',borderBottom:'1px solid var(--border)'}}>
+                        <span style={{marginRight:8}}>⬡</span>
+                        Подсеть {subnet} — {rows.length} адресов
+                      </td>
+                    </tr>
+                    {rows.map(r => (
+                      <tr key={`${r.clusterId}-${r.vmId}`}>
+                        <td>
+                          <span className="ip-copy" onClick={()=>copyIP(r.ip)}
+                            style={{color: copied===r.ip?'var(--acc3)':'var(--text)'}}>
+                            {copied===r.ip ? <Icon name="check" size={11}/> : <Icon name="layers" size={11}/>}
+                            <b style={{fontFamily:'IBM Plex Mono'}}>{hi(r.ip)}</b>
+                          </span>
+                        </td>
+                        <td><span className="mono" style={{color:'var(--accent)',fontSize:11}}>{r.vmId}</span></td>
+                        <td><span style={{fontWeight:500,color:'var(--text)'}}>{hi(r.vmName)}</span></td>
+                        <td><span className={`badge badge-${r.vmType}`}>{r.vmType.toUpperCase()}</span></td>
+                        <td><span className={`badge badge-${r.vmStatus}`}><span className="badge-dot"/>{r.vmStatus}</span></td>
+                        <td><span className="mono" style={{fontSize:11}}>{hi(r.node)}</span></td>
+                        <td>
+                          <div style={{display:'flex',alignItems:'center',gap:5}}>
+                            <span style={{width:6,height:6,borderRadius:'50%',background:r.clusterColor,flexShrink:0}}/>
+                            <span style={{fontSize:11.5,color:'var(--text2)'}}>{hi(r.cluster)}</span>
+                          </div>
+                        </td>
+                        <td><span style={{fontSize:11,color:'var(--text3)'}}>{r.os}</span></td>
+                        <td>
+                          <div className="actions">
+                            <div className="act-btn" title="Копировать IP" onClick={()=>copyIP(r.ip)}>
+                              <Icon name="layers" size={11}/>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SERVICE / ALERT DATA ──────────────────────────────────────────────────────
+function makeServices(vm) {
+  if (vm.status !== 'running') return [];
+  const base = [{ name: 'ssh', proto: 'TCP', port: 22 }];
+  if (vm.name.includes('web') || vm.name.includes('nginx') || vm.name.includes('haproxy'))
+    base.push({ name: 'nginx', proto: 'HTTP', port: 80 });
+  if (vm.name.includes('db') || vm.name.includes('postgres'))
+    base.push({ name: 'postgres', proto: 'TCP', port: 5432 });
+  if (vm.name.includes('redis') || vm.name.includes('cache'))
+    base.push({ name: 'redis', proto: 'TCP', port: 6379 });
+  if (vm.name.includes('gitlab') || vm.name.includes('ci'))
+    base.push({ name: 'gitlab', proto: 'HTTP', port: 8080 });
+  if (vm.name.includes('vault'))
+    base.push({ name: 'vault', proto: 'HTTP', port: 8200 });
+  if (vm.name.includes('monitor'))
+    base.push({ name: 'prometheus', proto: 'HTTP', port: 9090 });
+  if (vm.name.includes('haproxy'))
+    base.push({ name: 'haproxy-stats', proto: 'HTTP', port: 8404 });
+  base.push({ name: 'node_exporter', proto: 'HTTP', port: 9100 });
+  return base;
+}
+
+const STATIC_ALERTS = [
+  { sev:'crit', title:'nginx недоступен',           vm:'debian-web',   msg:'HTTP 502 — upstream не отвечает', time:'3 мин назад' },
+  { sev:'warn', title:'Высокая нагрузка CPU',       vm:'gitlab-ci',    msg:'CPU > 90% последние 5 минут',    time:'7 мин назад' },
+  { sev:'warn', title:'Мало свободной памяти',      vm:'ubuntu-db',    msg:'RAM использована на 94%',         time:'12 мин назад' },
+  { sev:'crit', title:'Диск заполнен',              vm:'backup-srv',   msg:'/dev/sda1 использован на 97%',    time:'18 мин назад' },
+  { sev:'warn', title:'Postgres: медленные запросы',vm:'ubuntu-db',    msg:'avg query > 2s за 10 мин',        time:'25 мин назад' },
+  { sev:'crit', title:'Redis: отказ репликации',    vm:'redis-cache',  msg:'replica lag > 30s',               time:'31 мин назад' },
+  { sev:'info', title:'Backup завершён',            vm:'backup-srv',   msg:'3 VM сохранены (4.2 GB)',         time:'40 мин назад' },
+  { sev:'warn', title:'SSL истекает через 7 дней',  vm:'nginx-proxy',  msg:'Сертификат *.example.com',        time:'1ч назад'     },
+  { sev:'crit', title:'k8s-worker: NotReady',       vm:'k8s-worker-2', msg:'MemoryPressure=True',             time:'1ч 10м назад' },
+  { sev:'info', title:'VM мигрирована',             vm:'monitoring',   msg:'pve-node01→pve-node02 OK',        time:'2ч назад'     },
+].map((a,i)=>({...a, id:`static-${i}`, acked: i>5}));
+
+const LIVE_ALERT_POOL = [
+  { sev:'warn', title:'Высокая нагрузка диска',    vm:'postgres-ha',  msg:'I/O wait > 40% на /dev/sdb' },
+  { sev:'crit', title:'Сервис упал',               vm:'k8s-master',   msg:'kube-apiserver не отвечает' },
+  { sev:'info', title:'Снапшот создан',            vm:'debian-web',   msg:'daily-auto snapshot OK (4.1 GB)' },
+  { sev:'warn', title:'Много открытых соединений', vm:'ubuntu-db',    msg:'pg connections: 485/500' },
+  { sev:'crit', title:'OOM Kill обнаружен',        vm:'k8s-worker-1', msg:'процесс java убит (нехватка RAM)' },
+  { sev:'info', title:'Обновление завершено',      vm:'redis-cache',  msg:'redis 7.2.4 → 7.2.5 OK' },
+  { sev:'warn', title:'CPU throttling',            vm:'vault',        msg:'cgroup CPU throttled 12%' },
+];
+
+// ── ALERTS SCREEN ─────────────────────────────────────────────────────────────
+async function openVmConsoleSession(configId, vm) {
+  const data = await apiJson(`/api/configs/${configId}/vms/${vm.type}/${vm.id}/vncproxy`, { method: 'POST' });
+  const consoleType = vm.type === 'ct' ? 'lxc' : 'kvm';
+  const url = `https://${data.host}:${data.pvePort}/?console=${consoleType}&novnc=1&vmid=${vm.id}&vmname=${encodeURIComponent(vm.name || `VM ${vm.id}`)}&node=${data.node}&resize=off&cmd=`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function AlertsScreen({ alerts, onDismiss, onRefresh }) {
+  const [filterSev, setFilterSev] = useState('all');
+  const allAlerts = alerts || [];
+  const serviceData = CLUSTERS.flatMap(cluster => {
+    const clusterAlerts = allAlerts.filter(a => !a.acked && a.configName === cluster.name);
+    const clusterSeverity = clusterAlerts.some(a => a.sev === 'crit') ? 'crit' : clusterAlerts.some(a => a.sev === 'warn') ? 'warn' : 'ok';
+    const rows = [{
+      id: `${cluster.id}-cluster-api`,
+      svc: 'cluster-api',
+      proto: 'HTTPS',
+      port: cluster.rawConfig?.url ? (parseHostMeta(cluster.rawConfig.url).port || '8006') : '8006',
+      vmName: cluster.name,
+      cluster: cluster.name,
+      clusterColor: cluster.color,
+      status: clusterSeverity,
+      resp: cluster.quorate ? 'live' : 'down',
+    }];
+    cluster.nodes.forEach((node) => {
+      const nodeAlerts = allAlerts.filter(a => !a.acked && (a.sourceId === node.id || a.vm === node.id));
+      const status = node.status !== 'online'
+        ? 'crit'
+        : nodeAlerts.some(a => a.sev === 'crit')
+        ? 'crit'
+        : nodeAlerts.some(a => a.sev === 'warn')
+        ? 'warn'
+        : 'ok';
+      rows.push({
+        id: `${cluster.id}-${node.id}`,
+        svc: 'node-health',
+        proto: 'PVE',
+        port: '8006',
+        vmName: node.id,
+        cluster: cluster.name,
+        clusterColor: cluster.color,
+        status,
+        resp: node.ip || 'n/a',
+      });
+    });
+    return rows;
+  });
+  const filtered = allAlerts.filter(a => filterSev === 'all' || a.sev === filterSev);
+  const critCount  = allAlerts.filter(a=>a.sev==='crit'&&!a.acked).length;
+  const warnCount  = allAlerts.filter(a=>a.sev==='warn'&&!a.acked).length;
+  const okSvcs     = serviceData.filter(s=>s.status==='ok').length;
+  const critSvcs   = serviceData.filter(s=>s.status==='crit').length;
+  const warnSvcs   = serviceData.filter(s=>s.status==='warn').length;
+  const SEVICON    = { crit:'warning', warn:'activity', info:'bell', ok:'check' };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Алерты и мониторинг сервисов</div>
+          <div className="page-sub">
+            {critCount>0 && <span style={{color:'var(--acc4)',fontWeight:600,marginRight:10}}>● {critCount} критических</span>}
+            {warnCount>0 && <span style={{color:'var(--acc2)',fontWeight:600,marginRight:10}}>● {warnCount} предупреждений</span>}
+            {critCount+warnCount===0 && <span style={{color:'var(--acc3)'}}>● Все сервисы в норме</span>}
+          </div>
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          <button className="btn btn-ghost" style={{fontSize:12}}>Подтвердить все</button>
+          <button className="btn btn-ghost"><Icon name="refresh" size={13}/>Проверить сейчас</button>
+        </div>
+      </div>
+
+      {/* Summary stats */}
+      <div className="ip-stat-row" style={{marginBottom:20}}>
+        {[
+          {val:critSvcs,           lbl:'Сервисов упало',    col:'var(--acc4)', icon:'warning'},
+          {val:warnSvcs,           lbl:'Предупреждений',    col:'var(--acc2)', icon:'activity'},
+          {val:okSvcs,             lbl:'Сервисов OK',       col:'var(--acc3)', icon:'check'},
+          {val:serviceData.length, lbl:'Всего проверок',    col:'var(--text)', icon:'layers'},
+        ].map((s,i) => (
+          <div className="ip-stat" key={i} style={i===0&&s.val>0?{borderColor:'var(--acc4)'}:{}}>
+            <div style={{display:'flex',alignItems:'center',gap:6}}>
+              <Icon name={s.icon} size={14} color={s.col}/>
+              <div className="ip-stat-val" style={{color:s.col,fontSize:20}}>{s.val}</div>
+            </div>
+            <div className="ip-stat-lbl">{s.lbl}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid-2" style={{gap:14,alignItems:'start'}}>
+        {/* Left: alerts feed */}
+        <div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10,flexWrap:'wrap',gap:6}}>
+            <div style={{fontWeight:600,fontSize:14,color:'var(--text)'}}>
+              Алерты <span style={{fontSize:11,color:'var(--text3)',fontWeight:400}}>живое обновление</span>
+            </div>
+            <div style={{display:'flex',gap:4}}>
+              {[['all','Все'],['crit','Крит'],['warn','Warn'],['info','Инфо']].map(([k,l])=>(
+                <div key={k} className={`filter-tab ${filterSev===k?'active':''}`}
+                  style={{padding:'4px 10px',fontSize:11}} onClick={()=>setFilterSev(k)}>{l}</div>
+              ))}
+            </div>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',gap:6,maxHeight:620,overflowY:'auto'}}>
+            {filtered.map(a => (
+              <div key={a.id} className={`alert-card ${a.sev} ${a.acked?'ack':''}`}>
+                <div className="alert-row">
+                  <div className={`alert-icon ${a.sev}`}>
+                    <Icon name={SEVICON[a.sev]} size={14}/>
+                  </div>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:3,flexWrap:'wrap'}}>
+                      <span className="alert-title">{a.title}</span>
+                      <span className={`sev-badge sev-${a.sev}`}>{a.sev}</span>
+                      {a.acked&&<span style={{fontSize:10,color:'var(--text3)'}}>подтверждено</span>}
+                    </div>
+                    <div className="alert-meta">
+                      <span style={{color:'var(--accent)'}}>{a.vm}</span> · {a.msg}
+                    </div>
+                  </div>
+                  <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:4,marginLeft:8}}>
+                    <span className="alert-time">{a.time}</span>
+                    {!a.acked&&(
+                      <div className="act-btn" title="Подтвердить" onClick={()=>onDismiss(a.id)}
+                        style={{width:22,height:22}}>
+                        <Icon name="check" size={10}/>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: service checks */}
+        <div>
+          <div style={{fontWeight:600,fontSize:14,color:'var(--text)',marginBottom:10}}>
+            Service Checks
+            <span style={{fontSize:11,color:'var(--text3)',fontWeight:400,marginLeft:8}}>обновляется каждые 4s</span>
+          </div>
+          <div className="card">
+            <div style={{padding:'12px 16px',borderBottom:'1px solid var(--border2)'}}>
+              <div style={{display:'flex',justifyContent:'space-between',fontSize:11,color:'var(--text2)',marginBottom:6}}>
+                <span>Общее здоровье — все кластеры</span>
+                <span style={{fontFamily:'IBM Plex Mono'}}>
+                  <span style={{color:'var(--acc3)'}}>{okSvcs} OK</span>
+                  {warnSvcs>0&&<span style={{color:'var(--acc2)'}}> · {warnSvcs} WARN</span>}
+                  {critSvcs>0&&<span style={{color:'var(--acc4)'}}> · {critSvcs} CRIT</span>}
+                </span>
+              </div>
+              <div style={{height:8,borderRadius:4,overflow:'hidden',background:'var(--hover)',display:'flex'}}>
+                <div style={{width:`${okSvcs/serviceData.length*100}%`,background:'var(--acc3)',transition:'width .5s'}}/>
+                <div style={{width:`${warnSvcs/serviceData.length*100}%`,background:'var(--acc2)',transition:'width .5s'}}/>
+                <div style={{width:`${critSvcs/serviceData.length*100}%`,background:'var(--acc4)',transition:'width .5s'}}/>
+              </div>
+            </div>
+            {[...serviceData].sort((a,b)=>({crit:0,warn:1,ok:2}[a.status]-({crit:0,warn:1,ok:2}[b.status]))).map(s => (
+              <div className="svc-row" key={s.id}>
+                <div className={`svc-dot ${s.status}`}/>
+                <span className="svc-name">{s.svc}</span>
+                <span className="svc-vm">{s.vmName}</span>
+                <span style={{fontSize:10,color:'var(--text3)',marginLeft:4,
+                  background:`${s.clusterColor}22`,border:`1px solid ${s.clusterColor}44`,
+                  borderRadius:3,padding:'0 4px',fontFamily:'IBM Plex Mono'}}>
+                  {s.cluster.split(' ')[1]||s.cluster}
+                </span>
+                <span style={{fontSize:10.5,color:'var(--text3)',marginLeft:4,fontFamily:'IBM Plex Mono'}}>:{s.port}</span>
+                <span className="svc-resp">{s.resp}</span>
+                <span className={`svc-status svc-${s.status}`}>{s.status.toUpperCase()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function VMListScreen({ onToast, cluster }) {
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [migModal, setMigModal] = useState(null);
+  const [sshTarget, setSshTarget] = useState(null);
+  const [vms, setVms] = useState(cluster.vms);
+
+  // sync when cluster changes
+  useEffect(() => { setVms(cluster.vms); setSearch(''); setFilter('all'); }, [cluster.id]);
+
+  const q = search.trim().toLowerCase();
+
+  const filtered = vms.filter(v => {
+    const matchFilter =
+      filter === 'all' ? true :
+      filter === 'running' ? v.status === 'running' :
+      filter === 'stopped' ? v.status === 'stopped' :
+      filter === 'ct' ? v.type === 'ct' :
+      filter === 'vm' ? v.type === 'vm' : true;
+    if (!matchFilter) return false;
+    if (!q) return true;
+    return (
+      String(v.id).includes(q) ||
+      v.name.toLowerCase().includes(q) ||
+      v.ip.toLowerCase().includes(q) ||
+      v.status.toLowerCase().includes(q) ||
+      v.type.toLowerCase().includes(q) ||
+      v.node.toLowerCase().includes(q) ||
+      (v.os||'').toLowerCase().includes(q)
+    );
+  });
+
+  const handleAction = async (action, vm) => {
+    if (action === 'migrate') {
+      setMigModal(vm);
+      return;
+    }
+    if (action === 'console') {
+      try {
+        await openVmConsoleSession(cluster.configId, vm);
+        onToast(`✓ Console opened for ${vm.name}`);
+      } catch (error) {
+        onToast(`⚠ ${error.message}`);
+      }
+      return;
+    }
+    try {
+      await apiJson(`/api/configs/${cluster.configId}/vms/${vm.type}/${vm.id}/${action}?node=${encodeURIComponent(vm.node)}`, { method: 'POST' });
+      setVms(vs => vs.map(v => v.id===vm.id ? {
+        ...v,
+        status: action === 'start' ? 'running' : action === 'stop' ? 'stopped' : v.status,
+        cpu: action === 'stop' ? 0 : v.cpu,
+        mem: action === 'stop' ? 0 : v.mem,
+        uptime: action === 'start' ? '0m' : action === 'stop' ? '—' : v.uptime
+      } : v));
+      onToast(`✓ VM ${vm.id} ${vm.name}: ${action === 'start' ? 'started' : 'stopped'}`);
+    } catch (error) {
+      onToast(`⚠ ${error.message}`);
+    }
+  };
+
+  const counts = {
+    all: vms.length, running: vms.filter(v=>v.status==='running').length,
+    stopped: vms.filter(v=>v.status==='stopped').length,
+    vm: vms.filter(v=>v.type==='vm').length, ct: vms.filter(v=>v.type==='ct').length,
+  };
+
+  function highlight(text, q) {
+    if (!q) return text;
+    const str = String(text);
+    const idx = str.toLowerCase().indexOf(q.toLowerCase());
+    if (idx < 0) return str;
+    return <>{str.slice(0,idx)}<mark style={{background:'var(--acc2)',color:'#000',borderRadius:2,padding:'0 1px'}}>{str.slice(idx,idx+q.length)}</mark>{str.slice(idx+q.length)}</>;
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">VM и контейнеры — {cluster.name}</div>
+          <div className="page-sub">{counts.running} из {counts.all} запущено</div>
+        </div>
+        <button className="btn btn-primary"><Icon name="plus" size={13}/>Создать VM/CT</button>
+      </div>
+
+      {/* Search + filters row */}
+      <div style={{display:'flex',gap:10,marginBottom:14,alignItems:'center'}}>
+        <div style={{position:'relative',flex:'0 0 320px'}}>
+          <div style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--text3)',pointerEvents:'none'}}>
+            <Icon name="search" size={13}/>
+          </div>
+          <input
+            className="inline-input"
+            style={{width:'100%',paddingLeft:32,fontSize:13}}
+            placeholder="Поиск по ID, имени, IP, узлу, ОС..."
+            value={search}
+            onChange={e=>setSearch(e.target.value)}
+          />
+          {search && (
+            <div style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',cursor:'pointer',color:'var(--text3)'}}
+              onClick={()=>setSearch('')}>
+              <Icon name="close" size={12}/>
+            </div>
+          )}
+        </div>
+        <div className="filter-tabs" style={{marginBottom:0,flex:1}}>
+          {[['all','Все'],['running','Запущены'],['stopped','Остановлены'],['vm','VM'],['ct','LXC']].map(([k,l]) => (
+            <div key={k} className={`filter-tab ${filter===k?'active':''}`} onClick={()=>setFilter(k)}>
+              {l} <span className="count">{counts[k]}</span>
+            </div>
+          ))}
+        </div>
+        {q && <div style={{fontSize:12,color:'var(--text2)',whiteSpace:'nowrap'}}>
+          Найдено: <b style={{color:'var(--text)'}}>{filtered.length}</b>
+        </div>}
+      </div>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>ID</th><th>Имя</th><th>Тип</th><th>Статус</th><th>IP адрес</th><th>Узел</th>
+              <th>CPU</th><th>RAM</th><th>Диск</th><th>Uptime</th><th>Действия</th>
+            </tr></thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr><td colSpan={11} style={{textAlign:'center',padding:'32px',color:'var(--text3)'}}>
+                  {q ? `Ничего не найдено по запросу «${q}»` : 'Нет данных'}
+                </td></tr>
+              ) : filtered.map(vm => (
+                <tr key={vm.id} onClick={()=>setSelected(vm)} style={{cursor:'pointer'}}>
+                  <td><span className="mono" style={{color:'var(--accent)'}}>{highlight(vm.id, q)}</span></td>
+                  <td><span style={{color:'var(--text)',fontWeight:500}}>{highlight(vm.name, q)}</span></td>
+                  <td><span className={`badge badge-${vm.type}`}>{vm.type.toUpperCase()}</span></td>
+                  <td><span className={`badge badge-${vm.status}`}>
+                    <span className="badge-dot"/>{vm.status}
+                  </span></td>
+                  <td>
+                    <span className="mono" style={{fontSize:11, color: vm.ip==='—'?'var(--text3)':'var(--text2)'}}>
+                      {highlight(vm.ip, q)}
+                    </span>
+                  </td>
+                  <td><span className="mono" style={{fontSize:11}}>{highlight(vm.node, q)}</span></td>
+                  <td>
+                    <div style={{display:'flex',alignItems:'center',gap:6}}>
+                      <div className="progress-bar" style={{width:50}}>
+                        <div className={`progress-fill cpu ${vm.cpu>75?'pct-high':''}`} style={{width:`${vm.cpu}%`}}/>
+                      </div>
+                      <span className="mono" style={{fontSize:11,color:vm.cpu>75?'var(--acc4)':'var(--text2)'}}>{vm.cpu}%</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div style={{display:'flex',alignItems:'center',gap:6}}>
+                      <div className="progress-bar" style={{width:50}}>
+                        <div className="progress-fill ram" style={{width:`${Math.round(vm.mem/vm.maxmem*100)}%`}}/>
+                      </div>
+                      <span className="mono" style={{fontSize:11}}>{fmtMem(vm.mem)}</span>
+                    </div>
+                  </td>
+                  <td><span className="mono" style={{fontSize:11}}>{vm.disk} GB</span></td>
+                  <td><span className="mono" style={{fontSize:11}}>{vm.uptime}</span></td>
+                  <td onClick={e=>e.stopPropagation()}>
+                    <div className="actions">
+                      {vm.status!=='running'&&<div className="act-btn success" title="Запустить" onClick={()=>handleAction('start',vm)}><Icon name="play" size={11}/></div>}
+                      {vm.status==='running'&&<div className="act-btn danger" title="Остановить" onClick={()=>handleAction('stop',vm)}><Icon name="stop" size={11}/></div>}
+                      {vm.status==='running'&&<div className="act-btn" title="Пауза" onClick={()=>onToast(`⏸ ${vm.name}: пауза`)}><Icon name="pause" size={11}/></div>}
+                      {vm.status==='running'&&vm.ip!=='—'&&<div className="act-btn" title={`SSH: root@${vm.ip}`} onClick={()=>setSshTarget(vm)}><Icon name="ssh" size={11}/></div>}
+                      <div className="act-btn" title="Мигрировать" onClick={()=>handleAction('migrate',vm)}><Icon name="migrate" size={11}/></div>
+                      <div className="act-btn" title="Консоль" onClick={()=>handleAction('console', vm)}><Icon name="console" size={11}/></div>
+                      <div className="act-btn danger" title="Удалить"><Icon name="trash" size={11}/></div>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selected && <VMDrawer vm={selected} onClose={()=>setSelected(null)} onAction={handleAction}/>}
+      {migModal && <MigrateModal vm={migModal} onClose={()=>setMigModal(null)} onToast={onToast}/>}
+      {sshTarget && <SSHModal vm={sshTarget} onClose={()=>setSshTarget(null)} onToast={onToast}/>}
+    </div>
+  );
+}
+
+function VMDrawer({ vm, onClose }) {
+  const cpuHist = useHistory(vm.cpu, 15);
+  return (
+    <div className="drawer-overlay" onClick={onClose}>
+      <div className="drawer" onClick={e=>e.stopPropagation()}>
+        <div className="drawer-header">
+          <span className={`badge badge-${vm.status}`}><span className="badge-dot"/>{vm.status}</span>
+          <div style={{flex:1}}>
+            <div style={{fontWeight:600,color:'var(--text)',fontSize:14}}>{vm.name}</div>
+            <div style={{fontSize:11,color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>VMID: {vm.id}</div>
+          </div>
+          <div className="act-btn" onClick={onClose}><Icon name="close" size={13}/></div>
+        </div>
+        <div className="drawer-body">
+          <div style={{marginBottom:16}}>
+            <div style={{fontSize:11,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.06em',color:'var(--text3)',marginBottom:8}}>CPU история</div>
+            <Sparkline data={cpuHist} color="var(--accent)" h={60}/>
+          </div>
+          <div style={{display:'flex',gap:12,marginBottom:16}}>
+            <div style={{flex:1,textAlign:'center'}}>
+              <Donut value={vm.cpu} color="var(--accent)"/>
+              <div style={{fontSize:11,color:'var(--text2)',marginTop:4}}>CPU</div>
+            </div>
+            <div style={{flex:1,textAlign:'center'}}>
+              <Donut value={Math.round(vm.mem/vm.maxmem*100)} color="var(--acc2)"/>
+              <div style={{fontSize:11,color:'var(--text2)',marginTop:4}}>RAM</div>
+            </div>
+          </div>
+          {[
+            ['Тип', vm.type.toUpperCase()], ['ОС', vm.os], ['Ядра CPU', vm.cores],
+            ['RAM', `${fmtMem(vm.mem)} / ${fmtMem(vm.maxmem)}`],
+            ['Диск', `${vm.disk} GB`], ['IP адрес', vm.ip],
+            ['Узел', vm.node], ['Uptime', vm.uptime],
+          ].map(([k,v]) => (
+            <div className="detail-row" key={k}>
+              <span className="detail-key">{k}</span>
+              <span className="detail-val">{v}</span>
+            </div>
+          ))}
+          <div style={{marginTop:16}}>
+            <div style={{fontSize:11,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.06em',color:'var(--text3)',marginBottom:8}}>Консоль</div>
+            <div className="console-area">
+              <div className="console-line">systemctl status nginx</div>
+              <div className="console-out">● nginx.service - A high performance web server</div>
+              <div className="console-out">   Loaded: loaded (/lib/systemd/system/nginx.service)</div>
+              <div className="console-out" style={{color:'#4ade80'}}>   Active: active (running) since Mon 2026-04-21</div>
+              <div className="console-line">free -h</div>
+              <div className="console-out">{'             total  used  free'}</div>
+              <div className="console-out">{`Mem:         ${fmtMem(vm.maxmem)}  ${fmtMem(vm.mem)}  ${fmtMem(vm.maxmem-vm.mem)}`}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MigrateModal({ vm, onClose, onToast }) {
+  const [target, setTarget] = useState('pve-node02');
+  const otherNodes = NODES.filter(n=>n.id!==vm.node && n.status==='online');
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e=>e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="modal-title">Миграция VM: {vm.name}</div>
+          <div className="act-btn" onClick={onClose}><Icon name="close" size={13}/></div>
+        </div>
+        <div className="modal-body">
+          <div className="form-group">
+            <div className="form-label">Источник</div>
+            <div style={{padding:'7px 10px',background:'var(--hover)',borderRadius:6,fontSize:13,color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>{vm.node}</div>
+          </div>
+          <div className="form-group">
+            <div className="form-label">Целевой узел</div>
+            <select className="form-select" value={target} onChange={e=>setTarget(e.target.value)}>
+              {otherNodes.map(n=><option key={n.id} value={n.id}>{n.id} (CPU {n.cpu}% · RAM {n.mem}%)</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <div className="form-label">Режим миграции</div>
+            <select className="form-select">
+              <option>Online (live) — без downtime</option>
+              <option>Offline — с остановкой</option>
+            </select>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Отмена</button>
+          <button className="btn btn-primary" onClick={()=>{onToast(`↗ Миграция ${vm.name} → ${target} запущена`);onClose();}}>
+            <Icon name="migrate" size={13}/>Начать миграцию
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── STORAGE SCREEN ────────────────────────────────────────────────────────────
+function StorageScreen() {
+  return (
+    <div>
+      <div className="page-header">
+        <div><div className="page-title">Хранилище</div>
+          <div className="page-sub">4 пула · {STORAGE.reduce((a,s)=>a+s.used,0)} GB используется</div></div>
+        <button className="btn btn-primary"><Icon name="plus" size={13}/>Добавить хранилище</button>
+      </div>
+      <div className="grid-2 mb14">
+        {STORAGE.map(s => {
+          const pct = Math.round(s.used/s.total*100);
+          const col = pct > 85 ? 'var(--acc4)' : pct > 65 ? 'var(--acc2)' : 'var(--acc3)';
+          return (
+            <div className="storage-card" key={s.id} style={{cursor:'pointer'}}>
+              <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:14}}>
+                <div className="storage-icon" style={{background:`${col}22`}}>
+                  <Icon name="storage" size={18} color={col}/>
+                </div>
+                <div>
+                  <div className="storage-name">{s.name}</div>
+                  <div className="storage-type">{s.type} · {s.shared?'Shared':'Local'}</div>
+                </div>
+                <div style={{marginLeft:'auto'}}>
+                  <span className="badge" style={{background:'var(--acc3-dim)',color:'var(--acc3)'}}>
+                    <span className="badge-dot"/>active
+                  </span>
+                </div>
+              </div>
+              <div className="storage-bar">
+                <div style={{height:'100%',width:`${pct}%`,background:col,borderRadius:3,transition:'width 0.5s'}}/>
+              </div>
+              <div className="storage-stats">
+                <span>{s.used} GB / {s.total} GB</span>
+                <span style={{color:col,fontWeight:600}}>{pct}%</span>
+              </div>
+              <div style={{marginTop:10,display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
+                <span style={{fontSize:11,color:'var(--text3)'}}>Контент:</span>
+                {s.content.split(', ').map(c=>(
+                  <span key={c} style={{fontSize:10.5,background:'var(--hover)',border:'1px solid var(--border)',
+                    borderRadius:4,padding:'1px 6px',color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>{c}</span>
+                ))}
+                <span style={{fontSize:11,color:'var(--text3)',marginLeft:'auto'}}>Узел: {s.node}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="card">
+        <div className="card-header"><div className="card-title">ISO образы и шаблоны</div>
+          <button className="btn btn-ghost" style={{fontSize:11,padding:'4px 10px'}}><Icon name="plus" size={11}/>Загрузить</button>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Имя</th><th>Размер</th><th>Тип</th><th>Хранилище</th><th/></tr></thead>
+            <tbody>
+              {[
+                ['debian-12-amd64.iso','1.0 GB','iso','local-iso'],
+                ['ubuntu-22.04-server.iso','1.4 GB','iso','local-iso'],
+                ['alpine-3.18-standard.tar.gz','4.2 MB','vztmpl','local-iso'],
+                ['debian-12-standard.tar.zst','142 MB','vztmpl','local-iso'],
+              ].map(([name,size,type,store])=>(
+                <tr key={name}>
+                  <td><span style={{color:'var(--text)'}}>{name}</span></td>
+                  <td><span className="mono">{size}</span></td>
+                  <td><span className="badge" style={type==='iso'?{background:'var(--acc-dim)',color:'var(--accent)'}:{background:'rgba(139,92,246,.15)',color:'#8b5cf6'}}>{type}</span></td>
+                  <td><span className="mono" style={{fontSize:11}}>{store}</span></td>
+                  <td><div className="actions"><div className="act-btn danger"><Icon name="trash" size={11}/></div></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── NETWORK SCREEN ────────────────────────────────────────────────────────────
+function NetworkScreen() {
+  const [sel, setSel] = useState(null);
+  return (
+    <div>
+      <div className="page-header">
+        <div><div className="page-title">Сеть</div>
+          <div className="page-sub">5 интерфейсов · pve-node01</div></div>
+        <button className="btn btn-primary"><Icon name="plus" size={13}/>Добавить интерфейс</button>
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:8,marginBottom:20}}>
+        {NETWORK.map(n => (
+          <div className="net-iface" key={n.id} onClick={()=>setSel(sel?.id===n.id?null:n)}>
+            <div className="iface-icon">
+              <Icon name={n.type==='bridge'?'layers':n.type==='bond'?'activity':'network'} size={16} color="var(--accent)"/>
+            </div>
+            <div>
+              <div style={{display:'flex',alignItems:'center',gap:6}}>
+                <div className="iface-name">{n.id}</div>
+                <span className={`tag tag-${n.type}`}>{n.type}</span>
+              </div>
+              <div className="iface-meta">{n.ip !== '—' ? n.ip : 'no IP'} {n.gw!=='—'?`· gw ${n.gw}`:''}</div>
+            </div>
+            <div className="iface-stats">
+              <div className="iface-rate" style={{color:'var(--acc3)'}}>↓ {n.rx}</div>
+              <div className="iface-rate" style={{color:'var(--accent)'}}>↑ {n.tx}</div>
+            </div>
+            <div style={{color:'var(--text3)',marginLeft:8}}><Icon name="chevron_right" size={14}/></div>
+          </div>
+        ))}
+      </div>
+      {sel && (
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">Детали: {sel.id}</div>
+            <div className="act-btn" onClick={()=>setSel(null)}><Icon name="close" size={13}/></div>
+          </div>
+          <div className="card-body">
+            <div className="grid-2">
+              <div>
+                {[['Тип',sel.type],['IP',sel.ip],['Gateway',sel.gw],['VLAN',sel.vlan]].map(([k,v])=>(
+                  <div className="detail-row" key={k}><span className="detail-key">{k}</span><span className="detail-val">{v}</span></div>
+                ))}
+              </div>
+              <div>
+                {[['Порты/интерфейсы',sel.ports],['RX',sel.rx],['TX',sel.tx],['Статус',sel.active?'active':'down']].map(([k,v])=>(
+                  <div className="detail-row" key={k}><span className="detail-key">{k}</span><span className="detail-val">{v}</span></div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── USERS SCREEN ──────────────────────────────────────────────────────────────
+function UsersScreen({ onToast }) {
+  const roleCls = r => r==='Administrator'?'perm-admin':r==='PVEAuditor'?'perm-ro':'perm-user';
+  return (
+    <div>
+      <div className="page-header">
+        <div><div className="page-title">Пользователи и права</div>
+          <div className="page-sub">{USERS.filter(u=>u.enabled).length} активных из {USERS.length}</div></div>
+        <button className="btn btn-primary"><Icon name="plus" size={13}/>Добавить пользователя</button>
+      </div>
+      <div className="card mb14">
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Пользователь</th><th>Realm</th><th>Роль</th><th>Группы</th><th>Последний вход</th><th>Статус</th><th/></tr></thead>
+            <tbody>
+              {USERS.map(u => (
+                <tr key={u.id}>
+                  <td>
+                    <div style={{display:'flex',alignItems:'center',gap:8}}>
+                      <div style={{width:28,height:28,borderRadius:'50%',background:'var(--acc-dim)',
+                        border:'1px solid var(--accent)',display:'flex',alignItems:'center',justifyContent:'center',
+                        fontSize:11,fontWeight:600,color:'var(--accent)',flexShrink:0}}>
+                        {u.name[0].toUpperCase()}
+                      </div>
+                      <div>
+                        <div style={{color:'var(--text)',fontWeight:500,fontSize:13}}>{u.name}</div>
+                        <div style={{color:'var(--text3)',fontSize:10.5,fontFamily:'IBM Plex Mono'}}>{u.id}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td><span className="mono" style={{fontSize:11}}>{u.realm}</span></td>
+                  <td><span className={`perm-badge ${roleCls(u.role)}`}>{u.role}</span></td>
+                  <td>{u.groups.map(g=><span key={g} className="tag tag-eth">{g}</span>)}</td>
+                  <td><span className="mono" style={{fontSize:11,color:'var(--text2)'}}>{u.last}</span></td>
+                  <td>
+                    <span className={`badge ${u.enabled?'badge-running':'badge-stopped'}`}>
+                      <span className="badge-dot"/>{u.enabled?'enabled':'disabled'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="actions">
+                      <div className="act-btn" title="Редактировать" onClick={()=>onToast(`✎ Редактирование ${u.name}`)}><Icon name="settings" size={11}/></div>
+                      <div className="act-btn" title="Права" onClick={()=>onToast(`🔒 Права ${u.name}`)}><Icon name="lock" size={11}/></div>
+                      {u.id!=='root@pam'&&<div className="act-btn danger"><Icon name="trash" size={11}/></div>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-header"><div className="card-title">Роли доступа</div></div>
+        <div className="card-body">
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            {[
+              {role:'Administrator', desc:'Полный доступ ко всем ресурсам', perms:['VM.*','Sys.*','Datastore.*','User.*']},
+              {role:'PVEAdmin', desc:'Управление VM и CT, без управления пользователями', perms:['VM.*','Sys.Console']},
+              {role:'PVEVMUser', desc:'Запуск, остановка, подключение к консоли', perms:['VM.PowerMgmt','VM.Console']},
+              {role:'PVEAuditor', desc:'Только просмотр состояния', perms:['Sys.Audit','VM.Audit']},
+            ].map(r=>(
+              <div key={r.role} style={{display:'flex',alignItems:'center',gap:12,padding:'10px 0',borderBottom:'1px solid var(--border2)'}}>
+                <span className={`perm-badge ${roleCls(r.role)}`}>{r.role}</span>
+                <span style={{fontSize:12,color:'var(--text2)',flex:1}}>{r.desc}</span>
+                <div style={{display:'flex',gap:4,flexWrap:'wrap',justifyContent:'flex-end'}}>
+                  {r.perms.map(p=><span key={p} style={{fontSize:10,fontFamily:'IBM Plex Mono',background:'var(--hover)',border:'1px solid var(--border)',borderRadius:3,padding:'1px 5px',color:'var(--text3)'}}>{p}</span>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LOGS SCREEN ───────────────────────────────────────────────────────────────
+function LogsScreen() {
+  const [filter, setFilter] = useState('all');
+  const [logs, setLogs] = useState(LOGS);
+  const [expanded, setExpanded] = useState(null);
+
+  const msgs = [
+    'VM 101: periodic health check OK','CT 200: CPU spike detected → normalised',
+    'Storage nfs-share: snapshot pruned','VM 103: disk I/O threshold exceeded',
+    'Cluster heartbeat OK — all nodes reachable',
+  ];
+  useEffect(() => {
+    const t = setInterval(() => {
+      const statuses = ['ok','ok','ok','run','err'];
+      const st = statuses[Math.floor(Math.random()*statuses.length)];
+      setLogs(ls => [{
+        id: Date.now(), time: new Date().toLocaleTimeString('ru', {hour:'2-digit',minute:'2-digit',second:'2-digit'}),
+        status: st, msg: msgs[Math.floor(Math.random()*msgs.length)],
+        node: NODES[Math.floor(Math.random()*2)].id, user:'system'
+      }, ...ls.slice(0,49)]);
+    }, 4000);
+    return ()=>clearInterval(t);
+  }, []);
+
+  const filtered = logs.filter(l => filter==='all' || l.status===filter);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div><div className="page-title">Логи и задачи</div>
+          <div className="page-sub">Живое обновление · {logs.length} записей</div></div>
+        <div style={{display:'flex',gap:8}}>
+          <div style={{display:'flex',alignItems:'center',gap:6,fontSize:11,color:'var(--acc3)'}}>
+            <div style={{width:6,height:6,borderRadius:'50%',background:'var(--acc3)',animation:'pulse 1.5s infinite'}}/>
+            Live
+          </div>
+          <button className="btn btn-ghost"><Icon name="refresh" size={13}/>Очистить</button>
+        </div>
+      </div>
+
+      <style>{`@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}`}</style>
+
+      <div className="filter-tabs">
+        {[['all','Все'],['ok','Успех'],['err','Ошибки'],['run','В процессе']].map(([k,l])=>(
+          <div key={k} className={`filter-tab ${filter===k?'active':''}`} onClick={()=>setFilter(k)}>
+            {l} <span className="count">{logs.filter(x=>k==='all'||x.status===k).length}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        {filtered.map(l => (
+          <div key={l.id}>
+            <div className="log-row" style={{cursor:'pointer'}} onClick={()=>setExpanded(expanded===l.id?null:l.id)}>
+              <span className="log-time">{l.time}</span>
+              <span className={`log-status log-${l.status}`}>
+                {l.status==='ok'?<Icon name="check" size={8}/>:l.status==='err'?<Icon name="close" size={8}/>:<Icon name="activity" size={8}/>}
+              </span>
+              <span className="log-msg">{l.msg}</span>
+              <span className="log-node">{l.node}</span>
+              <span style={{fontSize:10,color:'var(--text3)',marginLeft:8}}>{l.user}</span>
+            </div>
+            {expanded===l.id && (
+              <div style={{background:'var(--hover)',padding:'10px 16px 10px 60px',borderBottom:'1px solid var(--border2)'}}>
+                <div className="console-area" style={{height:80}}>
+                  <div className="console-out">[{l.time}] TASK: {l.msg}</div>
+                  <div className="console-out">NODE: {l.node} · USER: {l.user}</div>
+                  <div className="console-out" style={{color: l.status==='ok'?'#4ade80':l.status==='err'?'#f87171':'#60a5fa'}}>
+                    STATUS: {l.status==='ok'?'DONE (exit code 0)':l.status==='err'?'FAILED (exit code 1)':'RUNNING...'}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+function Sidebar({ active, setActive, narrow, currentCluster, setCurrentCluster, currentUser, alertCount }) {
+  const [expanded, setExpanded] = useState({});
+  const [clusterOpen, setClusterOpen] = useState(false);
+  const toggle = id => setExpanded(e=>({...e,[id]:!e[id]}));
+  const selectedCluster = currentCluster || CLUSTERS[0] || { id:'empty', name:'No clusters', color:'var(--accent)', nodes:[], vms:[] };
+  const nav = [
+    { id:'dashboard', icon:'dashboard', label:'Dashboard' },
+    { id:'vms', icon:'vm', label:'VM / CT' },
+    { id:'storage', icon:'storage', label:'??????????????????' },
+    { id:'network', icon:'network', label:'????????' },
+    { id:'users', icon:'users', label:'????????????????????????' },
+    { id:'logs', icon:'logs', label:'???????? & ????????????', badge: 1 },
+    { id:'iptable', icon:'network', label:'IP ????????????' },
+    { id:'alerts', icon:'warning', label:'????????????', badge: alertCount || 0 },
+    { id:'settings', icon:'settings', label:'??????????????????' },
+  ];
+  return (<div className={`sidebar ${narrow?'narrow':''}`}><div className="sidebar-logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="9" height="9" rx="2" fill="var(--accent)" fillOpacity=".9"/><rect x="13" y="2" width="9" height="9" rx="2" fill="var(--accent)" fillOpacity=".5"/><rect x="2" y="13" width="9" height="9" rx="2" fill="var(--accent)" fillOpacity=".5"/><rect x="13" y="13" width="9" height="9" rx="2" fill="var(--accent)" fillOpacity=".2"/></svg><span className="sidebar-logo-text">ProxMox</span></div><div className="cluster-switcher"><div className="cluster-btn" onClick={()=>setClusterOpen(o=>!o)} title={selectedCluster.name}><span className="cluster-dot" style={{background: selectedCluster.color}}/><span className="cluster-name">{selectedCluster.name}</span><span className="cluster-chevron" style={{transform: clusterOpen?'rotate(180deg)':'none'}}><Icon name="chevron_down" size={12}/></span></div>{clusterOpen && (<div className="cluster-dropdown">{CLUSTERS.map(c => (<div key={c.id} className={`cluster-option ${selectedCluster.id===c.id?'active':''}`} onClick={()=>{ setCurrentCluster(c); setClusterOpen(false); setActive('dashboard'); }}><span className="cluster-dot" style={{background: c.color}}/><span style={{flex:1}}>{c.name}</span><span className="cluster-loc">{c.location}</span>{selectedCluster.id===c.id && <Icon name="check" size={11} color="var(--accent)"/>}</div>))}</div>)}</div><div className="sidebar-section"><div className="sidebar-section-label">??????????????????</div>{nav.map(n=>(<div key={n.id} className={`nav-item ${active===n.id?'active':''}`} onClick={()=>setActive(n.id)} title={n.label}><Icon name={n.icon} size={15}/><span className="nav-item-label">{n.label}</span>{n.badge ? <span className="nav-item-badge">{n.badge}</span> : null}</div>))}</div>{!narrow && (<div className="sidebar-section"><div className="sidebar-section-label">???????? ??? {selectedCluster.name}</div>{selectedCluster.nodes.map(node=>(<div key={node.id} className="tree-node"><div className="tree-item" onClick={()=>toggle(node.id)}><span className="tree-expand" style={{transform:expanded[node.id]?'rotate(90deg)':'none',display:'inline-block',transition:'transform .15s'}}>???</span><span className={`status-dot status-${node.status==='online'?'online':'offline'}`}/><span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis'}}>{node.id}</span><span style={{fontSize:10,color:'var(--text3)',fontFamily:'IBM Plex Mono'}}>{node.cpu}%</span></div>{expanded[node.id] && selectedCluster.vms.filter(v=>v.node===node.id).map(vm=>(<div key={vm.id} className="tree-node"><div className="tree-item" style={{paddingLeft:4}} onClick={()=>setActive('vms')}><span className="vm-icon">{vm.type==='ct'?'CT':'VM'}</span><span className={`status-dot status-${vm.status==='running'?'online':vm.status==='stopped'?'offline':'warn'}`}/><span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis',fontSize:11.5}}>{vm.name}</span><span style={{fontSize:10,color:'var(--text3)',fontFamily:'IBM Plex Mono'}}>{vm.ip!=='?' ? vm.ip.split('.').slice(-1)[0] : ''}</span></div></div>))}</div>))}</div>)}<div className="sidebar-bottom"><div className="user-avatar">{String((currentUser?.displayName || currentUser?.username || 'R')).slice(0,1).toUpperCase()}</div><div className="user-info"><div className="user-name">{currentUser?.displayName || currentUser?.username || 'root'}</div><div className="user-role">{currentUser?.role || 'Administrator'} ? {String(currentUser?.source || 'PAM').toUpperCase()}</div></div></div></div>);
+}
+
+
+// GLOBAL SEARCH ─────────────────────────────────────────────────────────────
+function GlobalSearch({ onClose, onNavigate }) {
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(0);
+  const inputRef = useRef(null);
+
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
+  useEffect(() => {
+    const handler = e => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowDown') setFocused(f => Math.min(f+1, results.length-1));
+      if (e.key === 'ArrowUp')   setFocused(f => Math.max(f-1, 0));
+      if (e.key === 'Enter' && results[focused]) {
+        onNavigate(results[focused]); onClose();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  });
+
+  const lq = q.trim().toLowerCase();
+
+  // Search across ALL clusters
+  const allVMs = CLUSTERS.flatMap(c => c.vms.map(v => ({...v, clusterName: c.name, clusterId: c.id})));
+  const allNodes = CLUSTERS.flatMap(c => c.nodes.map(n => ({...n, clusterName: c.name, clusterId: c.id})));
+
+  const matchVMs = !lq ? [] : allVMs.filter(v =>
+    String(v.id).includes(lq) || v.name.toLowerCase().includes(lq) ||
+    v.ip.toLowerCase().includes(lq) || v.status.toLowerCase().includes(lq) ||
+    v.node.toLowerCase().includes(lq) || v.type.toLowerCase().includes(lq) ||
+    (v.os||'').toLowerCase().includes(lq)
+  ).slice(0,8);
+
+  const matchNodes = !lq ? [] : allNodes.filter(n =>
+    n.id.toLowerCase().includes(lq) || n.ip.toLowerCase().includes(lq) ||
+    n.status.toLowerCase().includes(lq)
+  ).slice(0,4);
+
+  const results = [...matchVMs.map(v=>({...v, _kind:'vm'})), ...matchNodes.map(n=>({...n, _kind:'node'}))];
+
+  function hi(text) {
+    const s = String(text); if (!lq) return s;
+    const i = s.toLowerCase().indexOf(lq);
+    if (i < 0) return s;
+    return <>{s.slice(0,i)}<mark style={{background:'var(--acc2)',color:'#1a1a1a',borderRadius:2,padding:'0 1px'}}>{s.slice(i,i+lq.length)}</mark>{s.slice(i+lq.length)}</>;
+  }
+
+  return (
+    <div className="search-overlay" onClick={onClose}>
+      <div className="search-modal" onClick={e=>e.stopPropagation()}>
+        <div className="search-input-row">
+          <Icon name="search" size={16} color="var(--text3)"/>
+          <input ref={inputRef} placeholder="Поиск по всем кластерам — ID, IP, имя, узел, ОС..."
+            value={q} onChange={e=>{setQ(e.target.value);setFocused(0);}}/>
+          {q && <div style={{cursor:'pointer',color:'var(--text3)'}} onClick={()=>setQ('')}>
+            <Icon name="close" size={14}/>
+          </div>}
+          <span style={{fontSize:11,color:'var(--text3)',marginLeft:4,padding:'2px 6px',
+            background:'var(--hover)',border:'1px solid var(--border)',borderRadius:4}}>Esc</span>
+        </div>
+
+        <div className="search-results">
+          {!lq && (
+            <div style={{padding:'24px',textAlign:'center',color:'var(--text3)',fontSize:13}}>
+              Введите запрос для поиска по всем кластерам
+              <div style={{marginTop:8,fontSize:11,display:'flex',gap:12,justifyContent:'center',flexWrap:'wrap'}}>
+                {['debian-web','10.0.1.','k8s','running','stopped'].map(s=>(
+                  <span key={s} style={{cursor:'pointer',color:'var(--accent)',padding:'2px 8px',
+                    background:'var(--acc-dim)',borderRadius:4}} onClick={()=>setQ(s)}>{s}</span>
+                ))}
+              </div>
+            </div>
+          )}
+          {lq && results.length === 0 && (
+            <div className="search-empty">
+              Ничего не найдено по «{q}»<br/>
+              <span style={{fontSize:11}}>Попробуйте ID, IP-адрес, имя или статус</span>
+            </div>
+          )}
+          {lq && matchVMs.length > 0 && (
+            <>
+              <div className="search-group-label">VM и контейнеры ({matchVMs.length})</div>
+              {matchVMs.map((vm,i) => (
+                <div key={`${vm.clusterId}-${vm.id}`}
+                  className={`search-result-item ${focused===i?'focused':''}`}
+                  onClick={()=>{ onNavigate({type:'vm', clusterId: vm.clusterId}); onClose(); }}>
+                  <div className={`search-result-icon sri-${vm.type}`}>{vm.type.toUpperCase()}</div>
+                  <div className="search-result-main">
+                    <div className="sri-name">{hi(vm.name)} <span style={{fontSize:11,color:'var(--text3)'}}>#{hi(vm.id)}</span></div>
+                    <div className="sri-meta">{hi(vm.ip)} · {hi(vm.node)} · {vm.clusterName}</div>
+                  </div>
+                  <span className={`badge badge-${vm.status}`} style={{flexShrink:0}}>
+                    <span className="badge-dot"/>{vm.status}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+          {lq && matchNodes.length > 0 && (
+            <>
+              <div className="search-group-label">Узлы ({matchNodes.length})</div>
+              {matchNodes.map((node,i) => (
+                <div key={`${node.clusterId}-${node.id}`}
+                  className={`search-result-item ${focused===matchVMs.length+i?'focused':''}`}
+                  onClick={()=>{ onNavigate({type:'node', clusterId: node.clusterId}); onClose(); }}>
+                  <div className="search-result-icon sri-node"><Icon name="server" size={14} color="var(--acc3)"/></div>
+                  <div className="search-result-main">
+                    <div className="sri-name">{hi(node.id)}</div>
+                    <div className="sri-meta">{hi(node.ip)} · {node.clusterName} · uptime {node.uptime}</div>
+                  </div>
+                  <span className={`badge ${node.status==='online'?'badge-running':'badge-stopped'}`} style={{flexShrink:0}}>
+                    <span className="badge-dot"/>{node.status}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+
+        <div className="search-hint">
+          <span><span className="hint-key">↑↓</span> навигация</span>
+          <span><span className="hint-key">Enter</span> перейти</span>
+          <span><span className="hint-key">Esc</span> закрыть</span>
+          <span style={{marginLeft:'auto'}}>Поиск по {CLUSTERS.reduce((a,c)=>a+c.vms.length,0)} VM · {CLUSTERS.length} кластерам</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "nord",
+  "accent": "blue",
+  "density": "normal",
+  "sidebarStyle": "wide"
+}/*EDITMODE-END*/;
+
+function TweaksPanel({ open, tweaks, onChange }) {
+  return (
+    <div className={`tweaks-panel ${open?'open':''}`}>
+      <div className="tweaks-title">Tweaks</div>
+      <div className="tweak-section">
+        <div className="tweak-label">Тема</div>
+        <div className="tweak-row">
+          {[['dark','Тёмная'],['light','Светлая'],['nord','Nord']].map(([k,l])=>(
+            <div key={k} className={`tweak-opt ${tweaks.theme===k?'active':''}`} onClick={()=>onChange('theme',k)}>{l}</div>
+          ))}
+        </div>
+      </div>
+      <div className="tweak-section">
+        <div className="tweak-label">Акцент</div>
+        <div className="tweak-row">
+          {[['blue','#3b82f6'],['orange','#f97316'],['purple','#8b5cf6'],['teal','#14b8a6']].map(([k,c])=>(
+            <div key={k} className={`tweak-opt ${tweaks.accent===k?'active':''}`} onClick={()=>onChange('accent',k)}
+              style={{display:'flex',alignItems:'center',gap:5}}>
+              <span style={{width:10,height:10,borderRadius:'50%',background:c,display:'inline-block'}}/>
+              {k}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="tweak-section">
+        <div className="tweak-label">Sidebar</div>
+        <div className="tweak-row">
+          {[['wide','Широкий'],['narrow','Узкий']].map(([k,l])=>(
+            <div key={k} className={`tweak-opt ${tweaks.sidebarStyle===k?'active':''}`} onClick={()=>onChange('sidebarStyle',k)}>{l}</div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SETTINGS SCREEN ───────────────────────────────────────────────────────────
+function SettingsScreen({ onToast, apiConnections = [], onRefresh, currentUser }) {
+  const [tab, setTab] = useState('api');
+  const [apiKeys, setApiKeys] = useState(apiConnections.length ? apiConnections : [
+    { id:1, name:'DC Moscow',          host:'192.168.1.10', port:'8006', node:'pve-node01', tokenId:'root@pam!monitor', tokenSecret:'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', cluster:'dc-moscow',  status:'online',  ver:'8.1.4', lastSeen:'14:28' },
+    { id:2, name:'DC Saint Petersburg',host:'10.10.0.10',   port:'8006', node:'spb-node01', tokenId:'root@pam!ci',      tokenSecret:'yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy', cluster:'dc-spb',     status:'online',  ver:'8.1.3', lastSeen:'14:27' },
+    { id:3, name:'Cloud Backup',       host:'95.216.10.1',  port:'8006', node:'htz-node01', tokenId:'root@pam!backup',  tokenSecret:'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', cluster:'dc-cloud',   status:'online',  ver:'8.0.9', lastSeen:'14:25' },
+  ]);
+  useEffect(() => {
+    if (apiConnections.length) setApiKeys(apiConnections);
+  }, [apiConnections]);
+  const [showToken, setShowToken] = useState({});
+  const [newConn, setNewConn] = useState({ name:'', host:'', port:'8006', node:'', tokenId:'root@pam!', tokenSecret:'', verify:false });
+  const [testResult, setTestResult] = useState({});
+
+  // LDAP state
+  const [ldap, setLdap] = useState({
+    enabled: true, server: 'ldap://ad.company.local', port: '389',
+    baseDN: 'dc=company,dc=local', bindDN: 'cn=proxmox,ou=services,dc=company,dc=local',
+    bindPW: '••••••••••••', userFilter: '(objectClass=user)(memberOf=cn=proxmox-users,ou=groups,dc=company,dc=local)',
+    userAttr: 'sAMAccountName', groupAttr: 'memberOf', syncInterval: '3600',
+    tls: false, verifyCert: false, defaultGroup: 'PVEVMUser',
+    groupMappings: [
+      { dn: 'cn=proxmox-admins,ou=groups,dc=company,dc=local', role: 'Administrator' },
+      { dn: 'cn=proxmox-devops,ou=groups,dc=company,dc=local', role: 'PVEVMUser' },
+      { dn: 'cn=proxmox-readonly,ou=groups,dc=company,dc=local', role: 'PVEAuditor' },
+    ],
+    status: 'ok', lastSync: '14:30',
+  });
+
+  // New user state
+  const [newUser, setNewUser] = useState({ username:'', realm:'pve', role:'PVEVMUser', groups:[], password:'', confirm:'', email:'' });
+  const [userCreated, setUserCreated] = useState(false);
+
+  // Notif channels
+  const [channels, setChannels] = useState([
+    { id:1, type:'telegram', name:'Ops Team',  token:'1234567890:AAF...', chatId:'-1001234567890', enabled:true,  events:['crit','warn'] },
+    { id:2, type:'email',    name:'Admin Mail', addr:'admin@company.local', smtp:'mail.company.local:587', enabled:true,  events:['crit'] },
+    { id:3, type:'webhook',  name:'Grafana',    url:'https://grafana.company.local/api/alerts', enabled:false, events:['crit','warn','info'] },
+  ]);
+
+  const [ldapTestLoading, setLdapTestLoading] = useState(false);
+  const [ldapTestResult, setLdapTestResult] = useState(null);
+
+  const testLdap = () => {
+    setLdapTestLoading(true); setLdapTestResult(null);
+    setTimeout(() => {
+      setLdapTestLoading(false);
+      setLdapTestResult(Math.random() > 0.3 ? 'ok' : 'fail');
+    }, 1800);
+  };
+
+  const generateToken = () => `pmx_${newKeyCluster.replace('dc-','')}_${Math.random().toString(36).slice(2,18)}`;
+
+  const testConn = (id) => {
+    setTestResult(r => ({...r, [id]:'loading'}));
+    setTimeout(() => {
+      setTestResult(r => ({...r, [id]: Math.random()>0.2?'ok':'fail'}));
+    }, 1400);
+  };
+
+  const addConn = () => {
+    if (!newConn.name||!newConn.host||!newConn.tokenId||!newConn.tokenSecret) {
+      onToast('⚠ Заполните все поля'); return;
+    }
+    setApiKeys(k=>[...k,{...newConn, id:Date.now(), status:'unknown', ver:'—', lastSeen:'—'}]);
+    setNewConn({ name:'', host:'', port:'8006', node:'', tokenId:'root@pam!', tokenSecret:'', verify:false });
+    onToast('✓ Proxmox сервер добавлен');
+  };
+
+  const delKey = id => { setApiKeys(k => k.filter(x=>x.id!==id)); onToast('Подключение удалено'); };
+
+  const createUser = () => {
+    if (!newUser.username||!newUser.password) return;
+    if (newUser.password !== newUser.confirm) { onToast('⚠ Пароли не совпадают'); return; }
+    setUserCreated(true); onToast(`✓ Пользователь ${newUser.username}@${newUser.realm} создан`);
+    setTimeout(()=>setUserCreated(false), 3000);
+    setNewUser({ username:'', realm:'pve', role:'PVEVMUser', groups:[], password:'', confirm:'', email:'' });
+  };
+
+  const TABS = [
+    { id:'api',    icon:'server',   label:'Proxmox серверы' },
+    { id:'users',  icon:'users',    label:'Создать пользователя' },
+    { id:'ldap',   icon:'server',   label:'LDAP / Active Directory' },
+    { id:'notif',  icon:'bell',     label:'Уведомления' },
+    { id:'general',icon:'settings', label:'Общие настройки' },
+  ];
+
+  const Toggle = ({ val, onChange }) => (
+    <div className="settings-toggle" style={{background: val?'var(--accent)':'var(--border)'}}
+      onClick={()=>onChange(!val)}>
+      <div className="settings-toggle-knob" style={{left: val?'21px':'3px'}}/>
+    </div>
+  );
+
+  const Field = ({ label, desc, children }) => (
+    <div className="settings-row">
+      <div className="settings-row-label">
+        <div className="settings-row-key">{label}</div>
+        {desc && <div className="settings-row-desc">{desc}</div>}
+      </div>
+      <div className="settings-row-ctrl">{children}</div>
+    </div>
+  );
+
+  return (
+    <div>
+      <div className="page-header">
+        <div><div className="page-title">Настройки системы</div>
+          <div className="page-sub">Управление доступом, интеграции, уведомления</div></div>
+      </div>
+
+      <div className="settings-layout">
+        {/* Sidebar tabs */}
+        <div className="settings-tabs">
+          {TABS.map((t,i) => (
+            <React.Fragment key={t.id}>
+              {i===3 && <div className="settings-tab-sep"/>}
+              <div className={`settings-tab ${tab===t.id?'active':''}`} onClick={()=>setTab(t.id)}>
+                <Icon name={t.icon} size={14}/>{t.label}
+              </div>
+            </React.Fragment>
+          ))}
+        </div>
+
+        <div className="settings-content">
+
+          {/* ── API KEYS ── */}
+          {tab==='api' && (
+            <div>
+              <div className="settings-section">
+                <div className="settings-section-title">Подключённые Proxmox серверы</div>
+                <div style={{display:'flex',flexDirection:'column',gap:8,marginBottom:16}}>
+                  {apiKeys.map(k => (
+                    <div key={k.id} style={{background:'var(--card)',border:'1px solid var(--border)',
+                      borderRadius:8,padding:'12px 16px'}}>
+                      <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:10}}>
+                        <div style={{width:32,height:32,borderRadius:8,
+                          background:k.status==='online'?'var(--acc3-dim)':'var(--acc4-dim)',
+                          display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                          <Icon name="server" size={15} color={k.status==='online'?'var(--acc3)':'var(--acc4)'}/>
+                        </div>
+                        <div style={{flex:1}}>
+                          <div style={{display:'flex',alignItems:'center',gap:8}}>
+                            <span style={{fontWeight:600,fontSize:13,color:'var(--text)'}}>{k.name}</span>
+                            <span className={`badge ${k.status==='online'?'badge-running':'badge-stopped'}`}>
+                              <span className="badge-dot"/>{k.status}
+                            </span>
+                            <span className="mono" style={{fontSize:10,color:'var(--text3)',
+                              background:'var(--hover)',border:'1px solid var(--border)',
+                              borderRadius:4,padding:'1px 6px'}}>PVE {k.ver}</span>
+                          </div>
+                          <div className="mono" style={{fontSize:11,color:'var(--text2)',marginTop:2}}>
+                            {k.host}:{k.port} · {k.node}
+                          </div>
+                        </div>
+                        <div style={{fontSize:11,color:'var(--text3)',textAlign:'right',flexShrink:0}}>
+                          <div>последний ping</div>
+                          <div style={{fontFamily:'IBM Plex Mono'}}>{k.lastSeen}</div>
+                        </div>
+                      </div>
+                      <div style={{display:'flex',alignItems:'center',gap:10,
+                        paddingTop:10,borderTop:'1px solid var(--border2)'}}>
+                        <div style={{flex:1,fontSize:11.5,fontFamily:'IBM Plex Mono',color:'var(--text3)'}}>
+                          Token: {showToken[k.id]
+                            ? <span style={{color:'var(--text2)'}}>{k.tokenId} / {k.tokenSecret}</span>
+                            : <span>{k.tokenId} / {'•'.repeat(20)}</span>
+                          }
+                        </div>
+                        <div className="actions">
+                          <div className="act-btn" title="Тест соединения"
+                            onClick={()=>testConn(k.id)}
+                            style={testResult[k.id]==='ok'?{borderColor:'var(--acc3)',color:'var(--acc3)'}:
+                                   testResult[k.id]==='fail'?{borderColor:'var(--acc4)',color:'var(--acc4)'}:{}}>
+                            {testResult[k.id]==='loading'
+                              ? <span style={{fontSize:9}}>...</span>
+                              : testResult[k.id]==='ok'
+                              ? <Icon name="check" size={11}/>
+                              : testResult[k.id]==='fail'
+                              ? <Icon name="close" size={11}/>
+                              : <Icon name="refresh" size={11}/>}
+                          </div>
+                          <div className="act-btn" title={showToken[k.id]?'Скрыть токен':'Показать токен'}
+                            onClick={()=>setShowToken(s=>({...s,[k.id]:!s[k.id]}))}>
+                            <Icon name="eye" size={11}/>
+                          </div>
+                          <div className="act-btn" title="Копировать Token Secret"
+                            onClick={()=>{navigator.clipboard?.writeText(k.tokenSecret);onToast('📋 Token Secret скопирован');}}>
+                            <Icon name="layers" size={11}/>
+                          </div>
+                          <div className="act-btn danger" title="Удалить подключение" onClick={()=>delKey(k.id)}>
+                            <Icon name="trash" size={11}/>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Добавить Proxmox сервер</div>
+                <div className="card" style={{padding:16}}>
+                  <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginBottom:14}}>
+                    <div>
+                      <div className="form-label" style={{marginBottom:5}}>Название</div>
+                      <input className="settings-input" placeholder="Например: DC Berlin"
+                        value={newConn.name} onChange={e=>setNewConn(c=>({...c,name:e.target.value}))}/>
+                    </div>
+                    <div style={{display:'flex',gap:8}}>
+                      <div style={{flex:1}}>
+                        <div className="form-label" style={{marginBottom:5}}>Host / IP</div>
+                        <input className="settings-input mono" placeholder="192.168.1.10"
+                          value={newConn.host} onChange={e=>setNewConn(c=>({...c,host:e.target.value}))}/>
+                      </div>
+                      <div style={{width:80}}>
+                        <div className="form-label" style={{marginBottom:5}}>Порт</div>
+                        <input className="settings-input mono" value={newConn.port}
+                          onChange={e=>setNewConn(c=>({...c,port:e.target.value}))}/>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="form-label" style={{marginBottom:5}}>Имя узла</div>
+                      <input className="settings-input mono" placeholder="pve-node01"
+                        value={newConn.node} onChange={e=>setNewConn(c=>({...c,node:e.target.value}))}/>
+                    </div>
+                    <div>
+                      <div className="form-label" style={{marginBottom:5}}>Token ID</div>
+                      <input className="settings-input mono" placeholder="root@pam!mytoken"
+                        value={newConn.tokenId} onChange={e=>setNewConn(c=>({...c,tokenId:e.target.value}))}/>
+                    </div>
+                    <div style={{gridColumn:'1/-1'}}>
+                      <div className="form-label" style={{marginBottom:5}}>Token Secret (UUID)</div>
+                      <input className="settings-input mono" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                        value={newConn.tokenSecret} onChange={e=>setNewConn(c=>({...c,tokenSecret:e.target.value}))}/>
+                    </div>
+                  </div>
+                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+                    <div style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'var(--text2)'}}>
+                      <Toggle val={newConn.verify} onChange={v=>setNewConn(c=>({...c,verify:v}))}/>
+                      <span>Проверять SSL сертификат</span>
+                    </div>
+                    <div style={{display:'flex',gap:8}}>
+                      <button className="btn btn-ghost" style={{fontSize:12}}
+                        onClick={()=>{
+                          if(!newConn.host){onToast('⚠ Введите host');return;}
+                          setTestResult(r=>({...r,new:'loading'}));
+                          setTimeout(()=>setTestResult(r=>({...r,new:Math.random()>0.2?'ok':'fail'})),1400);
+                        }}>
+                        {testResult.new==='loading'?'Проверяю...'
+                          :testResult.new==='ok'?<><Icon name="check" size={12} color="var(--acc3)"/>Соединение OK</>
+                          :testResult.new==='fail'?<><Icon name="close" size={12} color="var(--acc4)"/>Ошибка</>
+                          :<><Icon name="refresh" size={12}/>Тест</>}
+                      </button>
+                      <button className="btn btn-primary" onClick={addConn}>
+                        <Icon name="plus" size={13}/>Добавить сервер
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── NEW USER ── */}
+          {tab==='users' && (
+            <div>
+              <div className="settings-section">
+                <div className="settings-section-title">Создать пользователя</div>
+                <div className="card" style={{padding:16}}>
+                  {userCreated && (
+                    <div style={{background:'var(--acc3-dim)',border:'1px solid var(--acc3)',
+                      borderRadius:7,padding:'10px 14px',marginBottom:14,
+                      fontSize:13,color:'var(--acc3)',display:'flex',alignItems:'center',gap:8}}>
+                      <Icon name="check" size={14}/> Пользователь успешно создан!
+                    </div>
+                  )}
+                  <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
+                    <Field label="Имя пользователя" desc="Латинские буквы, цифры, _">
+                      <input className="settings-input mono" placeholder="username"
+                        value={newUser.username} onChange={e=>setNewUser(u=>({...u,username:e.target.value}))}/>
+                    </Field>
+                    <Field label="Realm" desc="Источник аутентификации">
+                      <select className="settings-select" value={newUser.realm}
+                        onChange={e=>setNewUser(u=>({...u,realm:e.target.value}))}>
+                        <option value="pve">PVE (внутренняя БД)</option>
+                        <option value="pam">PAM (системные)</option>
+                        <option value="ldap">LDAP / AD</option>
+                      </select>
+                    </Field>
+                    <Field label="Email">
+                      <input className="settings-input" placeholder="user@company.com" type="email"
+                        value={newUser.email} onChange={e=>setNewUser(u=>({...u,email:e.target.value}))}/>
+                    </Field>
+                    <Field label="Роль">
+                      <select className="settings-select" value={newUser.role}
+                        onChange={e=>setNewUser(u=>({...u,role:e.target.value}))}>
+                        <option value="Administrator">Administrator</option>
+                        <option value="PVEAdmin">PVEAdmin</option>
+                        <option value="PVEVMUser">PVEVMUser</option>
+                        <option value="PVEAuditor">PVEAuditor (только чтение)</option>
+                      </select>
+                    </Field>
+                    <Field label="Пароль">
+                      <input className="settings-input" type="password" placeholder="Минимум 8 символов"
+                        value={newUser.password} onChange={e=>setNewUser(u=>({...u,password:e.target.value}))}/>
+                    </Field>
+                    <Field label="Подтверждение пароля">
+                      <input className="settings-input" type="password" placeholder="Повторите пароль"
+                        value={newUser.confirm} onChange={e=>setNewUser(u=>({...u,confirm:e.target.value}))}
+                        style={newUser.confirm&&newUser.confirm!==newUser.password?{borderColor:'var(--acc4)'}:{}}/>
+                      {newUser.confirm&&newUser.confirm!==newUser.password&&
+                        <div style={{fontSize:11,color:'var(--acc4)',marginTop:4}}>Пароли не совпадают</div>}
+                    </Field>
+                  </div>
+                  <div style={{marginTop:16,padding:'14px 0',borderTop:'1px solid var(--border2)',
+                    display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                    <div style={{fontSize:12,color:'var(--text2)'}}>
+                      Пользователь будет создан: <span className="mono" style={{color:'var(--accent)'}}>
+                        {newUser.username||'username'}@{newUser.realm}
+                      </span>
+                    </div>
+                    <button className="btn btn-primary" onClick={createUser}>
+                      <Icon name="users" size={13}/>Создать пользователя
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── LDAP ── */}
+          {tab==='ldap' && (
+            <div>
+              <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:16}}>
+                <div className={`ldap-status ${ldap.status==='ok'?'ldap-ok':ldap.status==='fail'?'ldap-fail':'ldap-unk'}`}>
+                  <div className={`status-dot status-${ldap.status==='ok'?'online':'offline'}`}/>
+                  {ldap.status==='ok'?`Подключён · последняя синхронизация ${ldap.lastSync}`:
+                   ldap.status==='fail'?'Ошибка подключения':'Не настроено'}
+                </div>
+                <button className="btn btn-ghost" style={{fontSize:12}}
+                  onClick={testLdap} disabled={ldapTestLoading}>
+                  {ldapTestLoading?'Проверяю...':<><Icon name="refresh" size={12}/>Тест соединения</>}
+                </button>
+                {ldapTestResult && (
+                  <span style={{fontSize:12,color:ldapTestResult==='ok'?'var(--acc3)':'var(--acc4)',fontWeight:600}}>
+                    {ldapTestResult==='ok'?'✓ Соединение успешно':'✕ Ошибка подключения'}
+                  </span>
+                )}
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Подключение к серверу</div>
+                <div className="card" style={{padding:'0 16px'}}>
+                  <Field label="LDAP сервер" desc="Адрес сервера каталогов">
+                    <input className="settings-input mono" value={ldap.server}
+                      onChange={e=>setLdap(l=>({...l,server:e.target.value}))}/>
+                  </Field>
+                  <Field label="Порт">
+                    <div style={{display:'flex',gap:10,alignItems:'center'}}>
+                      <input className="settings-input mono" style={{width:100}} value={ldap.port}
+                        onChange={e=>setLdap(l=>({...l,port:e.target.value}))}/>
+                      <div style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'var(--text2)'}}>
+                        <Toggle val={ldap.tls} onChange={v=>setLdap(l=>({...l,tls:v}))}/>
+                        <span>TLS/SSL</span>
+                      </div>
+                      <div style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'var(--text2)'}}>
+                        <Toggle val={ldap.verifyCert} onChange={v=>setLdap(l=>({...l,verifyCert:v}))}/>
+                        <span>Проверять сертификат</span>
+                      </div>
+                    </div>
+                  </Field>
+                  <Field label="Bind DN" desc="Учётная запись для поиска">
+                    <input className="settings-input mono" value={ldap.bindDN}
+                      onChange={e=>setLdap(l=>({...l,bindDN:e.target.value}))}/>
+                  </Field>
+                  <Field label="Bind Password">
+                    <input className="settings-input" type="password" value={ldap.bindPW}
+                      onChange={e=>setLdap(l=>({...l,bindPW:e.target.value}))}/>
+                  </Field>
+                  <Field label="Base DN" desc="Корень дерева поиска">
+                    <input className="settings-input mono" value={ldap.baseDN}
+                      onChange={e=>setLdap(l=>({...l,baseDN:e.target.value}))}/>
+                  </Field>
+                </div>
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Поиск пользователей</div>
+                <div className="card" style={{padding:'0 16px'}}>
+                  <Field label="Фильтр пользователей">
+                    <input className="settings-input mono" value={ldap.userFilter}
+                      onChange={e=>setLdap(l=>({...l,userFilter:e.target.value}))}/>
+                  </Field>
+                  <Field label="Атрибут имени" desc="Поле для username">
+                    <input className="settings-input mono" style={{width:200}} value={ldap.userAttr}
+                      onChange={e=>setLdap(l=>({...l,userAttr:e.target.value}))}/>
+                  </Field>
+                  <Field label="Интервал синхр." desc="Секунды">
+                    <input className="settings-input mono" style={{width:120}} value={ldap.syncInterval}
+                      onChange={e=>setLdap(l=>({...l,syncInterval:e.target.value}))}/>
+                  </Field>
+                </div>
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">Маппинг групп → роли ProxMox</div>
+                <div style={{marginBottom:10}}>
+                  {ldap.groupMappings.map((m,i) => (
+                    <div key={i} style={{display:'flex',alignItems:'center',gap:10,padding:'9px 14px',
+                      background:'var(--card)',border:'1px solid var(--border)',borderRadius:7,marginBottom:7}}>
+                      <Icon name="users" size={13} color="var(--text3)"/>
+                      <span className="mono" style={{fontSize:11.5,flex:1,color:'var(--text2)'}}>{m.dn}</span>
+                      <span style={{fontSize:11,color:'var(--text3)'}}>→</span>
+                      <span className={`perm-badge ${m.role==='Administrator'?'perm-admin':m.role==='PVEAuditor'?'perm-ro':'perm-user'}`}>
+                        {m.role}
+                      </span>
+                      <div className="act-btn danger" style={{width:22,height:22}}
+                        onClick={()=>setLdap(l=>({...l,groupMappings:l.groupMappings.filter((_,j)=>j!==i)}))}>
+                        <Icon name="trash" size={10}/>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button className="btn btn-ghost" style={{fontSize:12}}
+                  onClick={()=>setLdap(l=>({...l,groupMappings:[...l.groupMappings,{dn:'cn=group,dc=company,dc=local',role:'PVEVMUser'}]}))}>
+                  <Icon name="plus" size={12}/>Добавить маппинг
+                </button>
+              </div>
+
+              <div style={{display:'flex',gap:8,marginTop:8}}>
+                <button className="btn btn-primary" onClick={()=>onToast('✓ Настройки LDAP сохранены')}>
+                  <Icon name="check" size={13}/>Сохранить
+                </button>
+                <button className="btn btn-ghost" onClick={()=>onToast('↻ Синхронизация LDAP запущена')}>
+                  <Icon name="refresh" size={13}/>Синхронизировать сейчас
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── NOTIFICATIONS ── */}
+          {tab==='notif' && (
+            <div>
+              <div className="settings-section">
+                <div className="settings-section-title">Каналы уведомлений</div>
+                {channels.map(ch => (
+                  <div className="notif-channel" key={ch.id}>
+                    <div className="nc-header">
+                      <div className="nc-icon" style={{
+                        background: ch.type==='telegram'?'rgba(0,136,204,.15)':ch.type==='email'?'var(--acc-dim)':'rgba(139,92,246,.15)',
+                        color: ch.type==='telegram'?'#0088cc':ch.type==='email'?'var(--accent)':'#8b5cf6'
+                      }}>
+                        <Icon name={ch.type==='telegram'?'migrate':ch.type==='email'?'logs':'network'} size={15}/>
+                      </div>
+                      <div style={{flex:1}}>
+                        <div style={{fontWeight:600,fontSize:13,color:'var(--text)'}}>{ch.name}</div>
+                        <div style={{fontSize:11,color:'var(--text3)',textTransform:'capitalize'}}>{ch.type}</div>
+                      </div>
+                      <div style={{display:'flex',alignItems:'center',gap:8}}>
+                        <span style={{fontSize:11,color:'var(--text2)'}}>
+                          {ch.events.map(e=><span key={e} className={`sev-badge sev-${e}`} style={{marginRight:3}}>{e}</span>)}
+                        </span>
+                        <Toggle val={ch.enabled} onChange={v=>setChannels(cs=>cs.map(c=>c.id===ch.id?{...c,enabled:v}:c))}/>
+                      </div>
+                    </div>
+                    {ch.type==='telegram'&&<div style={{fontSize:11.5,color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>
+                      Chat ID: {ch.chatId}
+                    </div>}
+                    {ch.type==='email'&&<div style={{fontSize:11.5,color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>
+                      {ch.addr} · SMTP: {ch.smtp}
+                    </div>}
+                    {ch.type==='webhook'&&<div style={{fontSize:11.5,color:'var(--text2)',fontFamily:'IBM Plex Mono'}}>
+                      {ch.url}
+                    </div>}
+                  </div>
+                ))}
+                <button className="btn btn-ghost" style={{marginTop:8,fontSize:12}}
+                  onClick={()=>onToast('+ Добавить канал — в разработке')}>
+                  <Icon name="plus" size={12}/>Добавить канал
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── GENERAL ── */}
+          {tab==='general' && (
+            <div>
+              <div className="settings-section">
+                <div className="settings-section-title">Система</div>
+                <div className="card" style={{padding:'0 16px'}}>
+                  <Field label="Имя установки" desc="Отображается в браузере">
+                    <input className="settings-input" defaultValue="ProxMox Manager — Production"/>
+                  </Field>
+                  <Field label="Язык интерфейса">
+                    <select className="settings-select" style={{width:200}}>
+                      <option>Русский</option><option>English</option><option>Deutsch</option>
+                    </select>
+                  </Field>
+                  <Field label="Таймаут сессии" desc="Минуты бездействия">
+                    <input className="settings-input mono" style={{width:100}} defaultValue="60"/>
+                  </Field>
+                  <Field label="2FA (TOTP)" desc="Двухфакторная аутентификация">
+                    <Toggle val={true} onChange={()=>onToast('2FA настройки...')}/>
+                  </Field>
+                  <Field label="Аудит действий" desc="Записывать все действия в лог">
+                    <Toggle val={true} onChange={()=>{}}/>
+                  </Field>
+                </div>
+              </div>
+              <div className="settings-section">
+                <div className="settings-section-title">Резервное копирование конфигурации</div>
+                <div className="card" style={{padding:'0 16px'}}>
+                  <Field label="Авто-бэкап конфига" desc="Ежедневно сохранять настройки">
+                    <Toggle val={true} onChange={()=>{}}/>
+                  </Field>
+                  <Field label="Хранить копий">
+                    <input className="settings-input mono" style={{width:80}} defaultValue="7"/>
+                  </Field>
+                </div>
+              </div>
+              <button className="btn btn-primary" onClick={()=>onToast('✓ Настройки сохранены')}>
+                <Icon name="check" size={13}/>Сохранить изменения
+              </button>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LIVE ALERT TOASTS ─────────────────────────────────────────────────────────
+function AlertToastStack({ alerts, onDismiss }) {
+  if (!alerts.length) return null;
+  const SEV_COL = { crit:'var(--acc4)', warn:'var(--acc2)', info:'var(--accent)', ok:'var(--acc3)' };
+  const SEV_ICO = { crit:'warning', warn:'activity', info:'bell', ok:'check' };
+  return (
+    <div className="alert-toast-stack">
+      {alerts.slice(-4).map(a => (
+        <div key={a.id} className="alert-toast">
+          <div className="alert-toast-bar" style={{background: SEV_COL[a.sev]}}/>
+          <div className="alert-toast-body">
+            <div style={{color: SEV_COL[a.sev], flexShrink:0, marginTop:1}}>
+              <Icon name={SEV_ICO[a.sev]} size={16}/>
+            </div>
+            <div className="alert-toast-txt">
+              <div className="alert-toast-title">{a.title}</div>
+              <div className="alert-toast-sub">{a.vm} · {a.msg}</div>
+            </div>
+            <div className="alert-toast-close" onClick={()=>onDismiss(a.id)}>✕</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────────────────────────
+function App() {
+  const saved = JSON.parse(localStorage.getItem('pmx_tweaks') || 'null') || TWEAK_DEFAULTS;
+  const [tweaks, setTweaks] = useState(saved);
+  const [active, setActive] = useState(() => localStorage.getItem('pmx_screen') || 'dashboard');
+  const [currentCluster, setCurrentCluster] = useState(() => {
+    const id = localStorage.getItem('pmx_cluster');
+    return CLUSTERS.find(c=>c.id===id) || CLUSTERS[0];
+  });
+  const [tweaksOpen, setTweaksOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [currentUser, setCurrentUser] = useState(DEFAULT_USER);
+  const [apiConnections, setApiConnections] = useState([]);
+  const [serverAlerts, setServerAlerts] = useState([]);
+  const toastTimer = useRef(null);
+  const loadAlerts = useCallback(async () => { try { const payload = await apiJson('/api/alerts?limit=100'); setServerAlerts((Array.isArray(payload) ? payload : []).map(mapAlertRecord)); } catch (_) {} }, []);
+  const loadAll = useCallback(async () => {
+    try {
+      const mePayload = await apiJson('/api/auth/me');
+      setCurrentUser(mePayload?.user || DEFAULT_USER);
+      const configs = await apiJson('/api/configs');
+      const bundles = await Promise.all((Array.isArray(configs) ? configs : []).map(async (config, index) => {
+        const meta = parseHostMeta(config.url || '');
+        let versionLabel = '?';
+        let clusterPayload = { name: config.name || meta.host, quorate: false, nodes: [] };
+        let statsPayload = { nodes: [] };
+        let vmPayload = [];
+        let status = 'offline';
+        try {
+          const [testPayload, clusterData, statsData, vmData] = await Promise.all([apiJson(`/api/configs/${config.id}/test`).catch(() => null), apiJson(`/api/configs/${config.id}/cluster`).catch(() => ({ name: config.name || meta.host, quorate: false, nodes: [] })), apiJson(`/api/cluster/stats?configId=${config.id}`).catch(() => ({ nodes: [] })), apiJson(`/api/configs/${config.id}/vms`).catch(() => ([]))]);
+          versionLabel = testPayload?.version?.release || testPayload?.version?.version || '?';
+          clusterPayload = clusterData || clusterPayload;
+          statsPayload = statsData || statsPayload;
+          vmPayload = Array.isArray(vmData) ? vmData : [];
+          status = 'online';
+        } catch (_) {}
+        const clusterModel = buildClusterViewModel(index, config, clusterPayload, statsPayload, vmPayload);
+        return { cluster: clusterModel, connection: { id: config.id, name: config.name, host: meta.host, port: meta.port, node: clusterModel.nodes[0]?.id || '', tokenId: `${config.user}!${config.tokenId}`, tokenSecret: '', cluster: config.id, status, ver: versionLabel, lastSeen: new Date().toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) } };
+      }));
+      if (bundles.length) {
+        CLUSTERS = bundles.map(item => item.cluster);
+        setApiConnections(bundles.map(item => item.connection));
+        setCurrentCluster(prev => CLUSTERS.find(c => c.id === prev?.id) || CLUSTERS[0]);
+      }
+      await loadAlerts();
+    } catch (error) {
+      setToast(`? ${error.message}`);
+    }
+  }, [loadAlerts]);
+  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => { const timer = window.setInterval(() => { loadAlerts(); }, 15000); return () => window.clearInterval(timer); }, [loadAlerts]);
+  useEffect(() => { localStorage.setItem('pmx_screen', active); }, [active]);
+  useEffect(() => { localStorage.setItem('pmx_tweaks', JSON.stringify(tweaks)); }, [tweaks]);
+  useEffect(() => { if (currentCluster?.id) localStorage.setItem('pmx_cluster', currentCluster.id); }, [currentCluster]);
+  useEffect(() => { const h = e => { if ((e.metaKey||e.ctrlKey) && e.key==='k') { e.preventDefault(); setSearchOpen(true); } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+  const showToast = msg => { setToast(msg); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000); };
+  const dismissAlert = async (id, all = false) => { try { if (all) { await apiJson('/api/alerts/read-all', { method: 'POST' }); } else { await apiJson(`/api/alerts/${id}/read`, { method: 'POST' }); } await loadAlerts(); } catch (error) { showToast(`? ${error.message}`); } };
+  const updateTweak = (k, v) => { const next = {...tweaks, [k]:v}; setTweaks(next); window.parent.postMessage({type:'__edit_mode_set_keys', edits: next}, '*'); };
+  useEffect(() => { const handler = e => { if (e.data?.type === '__activate_edit_mode') setTweaksOpen(true); if (e.data?.type === '__deactivate_edit_mode') setTweaksOpen(false); }; window.addEventListener('message', handler); window.parent.postMessage({type:'__edit_mode_available'}, '*'); return () => window.removeEventListener('message', handler); }, []);
+  const handleSearchNavigate = ({ type, clusterId }) => { const target = CLUSTERS.find(c => c.id === clusterId); if (target) setCurrentCluster(target); setActive(type === 'node' ? 'dashboard' : 'vms'); };
+  const cls = `app theme-${tweaks.theme} acc-${tweaks.accent}`;
+  const narrow = tweaks.sidebarStyle === 'narrow';
+  const selectedCluster = currentCluster || CLUSTERS[0] || { name:'No cluster', id:'empty', color:'var(--accent)', nodes:[], vms:[] };
+  const unreadAlerts = serverAlerts.filter(a => !a.acked);
+  const screens = { dashboard: <DashboardScreen cluster={selectedCluster}/>, vms: <VMListScreen onToast={showToast} cluster={selectedCluster}/>, storage: <StorageScreen/>, network: <NetworkScreen/>, users: <UsersScreen onToast={showToast}/>, logs: <LogsScreen/>, iptable: <IPTableScreen onToast={showToast}/>, alerts: <AlertsScreen alerts={serverAlerts} onDismiss={dismissAlert} onRefresh={loadAll}/>, settings: <SettingsScreen onToast={showToast} apiConnections={apiConnections} onRefresh={loadAll} currentUser={currentUser}/> };
+  const breadcrumbs = { dashboard:'Dashboard', vms:'VM / CT', storage:'??????????????????', network:'????????', users:'????????????????????????', logs:'????????', iptable:'IP ????????????', alerts:'????????????', settings:'??????????????????' };
+  const notifs = unreadAlerts.slice(0, 3).map(a => ({ msg: `${a.title}: ${a.msg}`, time: a.time, urgent: a.sev === 'crit' }));
+  return (<div className={cls} style={{background:'var(--bg)', color:'var(--text)'}}><Sidebar active={active} setActive={setActive} narrow={narrow} currentCluster={selectedCluster} setCurrentCluster={c=>{setCurrentCluster(c);setActive('dashboard');}} currentUser={currentUser} alertCount={unreadAlerts.length}/><div className="main"><div className="topbar" style={{position:'relative'}}><div className="breadcrumb"><span className="breadcrumb-par" style={{cursor:'pointer',color:'var(--accent)',fontSize:11,background:'var(--acc-dim)',padding:'2px 7px',borderRadius:4,border:'1px solid var(--accent)',opacity:.8}} onClick={()=>setActive('dashboard')}>{selectedCluster.name}</span><span className="breadcrumb-sep">???</span><span className="breadcrumb-cur">{breadcrumbs[active]}</span></div><div className="search-box" style={{cursor:'pointer'}} onClick={()=>setSearchOpen(true)}><Icon name="search" size={13}/><span style={{fontSize:12,color:'var(--text3)'}}>?????????? ???? ???????? ??????????????????...</span><span style={{marginLeft:'auto',fontSize:10,background:'var(--hover)',padding:'1px 5px',borderRadius:3,border:'1px solid var(--border)',fontFamily:'IBM Plex Mono'}}>?K</span></div><div style={{display:'flex',gap:5}}>{CLUSTERS.map(c=>(<div key={c.id} title={c.name} onClick={()=>{setCurrentCluster(c);setActive('dashboard');}} style={{width:8,height:8,borderRadius:'50%',background:c.color,cursor:'pointer',opacity: selectedCluster.id===c.id?1:0.35,transform: selectedCluster.id===c.id?'scale(1.4)':'scale(1)',transition:'all .2s', flexShrink:0}}/>))}</div><div className="topbar-btn" title="??????????????????????" onClick={()=>setNotifOpen(o=>!o)}><Icon name="bell" size={14}/>{unreadAlerts.length ? <div className="notif-badge"/> : null}</div><div className="topbar-btn" onClick={()=>setActive('settings')} title="??????????????????"><Icon name="settings" size={14}/></div>{notifOpen && (<div className="notif-panel"><div className="notif-header">??????????????????????<span style={{fontSize:11,color:'var(--accent)',cursor:'pointer'}} onClick={()=>setNotifOpen(false)}>??????????????</span></div>{notifs.length ? notifs.map((n,i)=>(<div className="notif-item" key={i} onClick={()=>setNotifOpen(false)}><div className="notif-msg" style={{color:n.urgent?'var(--acc2)':'var(--text)'}}>{n.msg}</div><div className="notif-time">{n.time}</div></div>)) : <div className="notif-item"><div className="notif-msg">No unread alerts</div></div>}</div>)}</div><div className="content">{screens[active]}</div></div><TweaksPanel open={tweaksOpen} tweaks={tweaks} onChange={updateTweak}/>{searchOpen && <GlobalSearch onClose={()=>setSearchOpen(false)} onNavigate={handleSearchNavigate}/>} {toast && <div className="toast">{toast}</div>}<AlertToastStack alerts={unreadAlerts.slice(0, 4)} onDismiss={(id) => dismissAlert(id)}/></div>);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
